@@ -66,11 +66,21 @@ How Anshi is put together, subsystem by subsystem.
   failed")` prints `error: nvme: Identify Controller failed`. Grouping
   modules drop out and nested ones join with `-`, so `drivers::virtio::blk`
   is `virtio-blk` and `drivers::nic::e1000` is `e1000`. A filter decides
-  which lines print: all by default,
-  `loglevel=warn` or `loglevel=error` on the kernel command line
-  (`bootloader/boot.conf` `cmdline:`) to hide the rest from boot on, or the kernel
-  shell's `loglevel` and sh's `dmesg -n` at runtime. Errors always
-  print, and hidden lines are still kept for `dmesg`.
+  which lines print: all by default, `loglevel=warn` or `loglevel=error`
+  on the kernel command line (`bootloader/boot.conf` `cmdline:`) to hide
+  the rest from boot on, or the kernel shell's `loglevel` and sh's
+  `dmesg -n` at runtime. Errors always print, and hidden lines are still
+  kept for `dmesg`.
+
+  For messages that could repeat endlessly -- a flapping link, a device
+  that won't stop interrupting, a retry loop -- each macro has two more
+  forms, each call site keeping its own state: `kwarn_once!` (and
+  `kerr_once!`, `kinfo_once!`) prints only the first time, and
+  `kwarn_ratelimited!` (and so on) at most 10 lines every 5 seconds, as
+  Linux's printk does. The lines a rate limit drops aren't kept for
+  `dmesg` either, so a flood can't push the rest out of the buffer; the
+  next line it lets through is preceded by `suppressed 15 messages`.
+  AHCI's command errors are rate-limited this way.
 - **Timer:** `drivers/timer.rs` ticks at 100 Hz from the Local APIC timer
   (xAPIC or x2APIC), calibrated against the ACPI PM timer that
   `drivers/acpi.rs` finds in the FADT. The PIT through the 8259 is only

@@ -2,10 +2,15 @@
 //! kernel log itself: kprint!/kprintln!, which reach serial and, once
 //! it's up, the framebuffer console (console/fbconsole.rs), and are kept
 //! in a 64 KiB buffer for `dmesg`; and kerr!/kwarn!/kinfo!, the same with
-//! a timestamp, a level and the subsystem, filtered by `loglevel`.
+//! a timestamp, a level and the subsystem, filtered by `loglevel`, with
+//! _once and _ratelimited forms for messages that could repeat endlessly.
+
+// The leveled macros are an API: most have no caller yet.
+#![allow(unused_macros)]
 
 use core::arch::asm;
 use core::fmt;
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use crate::arch::x86_64::io::{inb, outb};
 use crate::arch::x86_64::{enable_interrupts, interrupts_enabled};
@@ -370,28 +375,122 @@ impl fmt::Write for Kept {
     }
 }
 
-/// Leveled kernel log lines, tagged with the calling module's subsystem;
-/// see log_line(). In drivers/nvme.rs, `kerr!("reset failed")` prints
-/// `error: nvme: reset failed`. kerr! always prints; kwarn! and kinfo!
-/// only down to the level set at boot (`loglevel=`) or since (the kernel
-/// shell's `loglevel`, `dmesg -n`).
-#[allow(unused_macros)]
-macro_rules! kerr {
-    ($($arg:tt)*) => {
-        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Error, module_path!(), format_args!($($arg)*))
+/// A call site's "already printed" flag, for kerr_once! and friends.
+#[allow(dead_code)] // Built only by those macros, which have no caller yet.
+pub struct Once(AtomicBool);
+
+#[allow(dead_code)]
+impl Once {
+    pub const fn new() -> Once {
+        Once(AtomicBool::new(false))
+    }
+
+    /// True the first time only.
+    pub fn first(&self) -> bool {
+        !self.0.swap(true, Ordering::Relaxed)
+    }
+}
+
+/// How many lines one rate-limited call site may print per window, and
+/// how long a window is -- Linux's printk_ratelimit() defaults.
+const RATELIMIT_BURST: u32 = 10;
+const RATELIMIT_INTERVAL_MS: u64 = 5000;
+
+/// A call site's rate limit, for kerr_ratelimited! and friends: up to
+/// RATELIMIT_BURST lines every RATELIMIT_INTERVAL_MS, the rest dropped
+/// and counted.
+pub struct RateLimit {
+    window_start: AtomicU64,
+    printed: AtomicU32,
+    suppressed: AtomicU32,
+}
+
+impl RateLimit {
+    pub const fn new() -> RateLimit {
+        RateLimit { window_start: AtomicU64::new(0), printed: AtomicU32::new(0), suppressed: AtomicU32::new(0) }
+    }
+
+    /// Whether a line may print now; if so, how many were dropped since
+    /// the last one that did.
+    fn admit(&self) -> Option<u32> {
+        let now = timer::uptime_ms();
+        if now - self.window_start.load(Ordering::Relaxed) >= RATELIMIT_INTERVAL_MS {
+            self.window_start.store(now, Ordering::Relaxed);
+            self.printed.store(0, Ordering::Relaxed);
+        }
+        if self.printed.load(Ordering::Relaxed) < RATELIMIT_BURST {
+            self.printed.fetch_add(1, Ordering::Relaxed);
+            Some(self.suppressed.swap(0, Ordering::Relaxed))
+        } else {
+            self.suppressed.fetch_add(1, Ordering::Relaxed);
+            None
+        }
+    }
+}
+
+/// log_line(), unless `limit` says this call site has printed enough
+/// lately. A dropped line isn't kept for `dmesg` either -- keeping a
+/// flood out of the log buffer is half the point. The first line after
+/// a flood says how many were dropped.
+pub fn log_ratelimited(limit: &RateLimit, level: Level, module: &str, args: fmt::Arguments) {
+    match limit.admit() {
+        None => {}
+        Some(0) => log_line(level, module, args),
+        Some(n) => {
+            let plural = if n == 1 { "" } else { "s" };
+            log_line(level, module, format_args!("suppressed {n} message{plural}"));
+            log_line(level, module, args);
+        }
+    }
+}
+
+// Leveled kernel log lines, tagged with the calling module's subsystem
+// (see log_line()). In drivers/nvme.rs, `kerr!("reset failed")` prints
+// `error: nvme: reset failed`. kerr! always prints; kwarn! and kinfo!
+// only down to the level set at boot (`loglevel=`) or since (the kernel
+// shell's `loglevel`, `dmesg -n`).
+//
+// For messages that could repeat endlessly -- a flapping link, a device
+// that won't stop interrupting, a retry loop -- the _once forms print
+// only the first time their call site runs, and the _ratelimited forms
+// at most RATELIMIT_BURST times every RATELIMIT_INTERVAL_MS, then say
+// how many they dropped. Each call site keeps its own state.
+
+macro_rules! klog {
+    ($level:ident, $($arg:tt)*) => {
+        $crate::drivers::serial::log_line($crate::drivers::serial::Level::$level, module_path!(), format_args!($($arg)*))
     };
 }
 
-#[allow(unused_macros)]
-macro_rules! kwarn {
-    ($($arg:tt)*) => {
-        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Warn, module_path!(), format_args!($($arg)*))
-    };
+macro_rules! klog_once {
+    ($level:ident, $($arg:tt)*) => {{
+        static ONCE: $crate::drivers::serial::Once = $crate::drivers::serial::Once::new();
+        if ONCE.first() {
+            klog!($level, $($arg)*);
+        }
+    }};
 }
 
-#[allow(unused_macros)]
-macro_rules! kinfo {
-    ($($arg:tt)*) => {
-        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Info, module_path!(), format_args!($($arg)*))
-    };
+macro_rules! klog_ratelimited {
+    ($level:ident, $($arg:tt)*) => {{
+        static LIMIT: $crate::drivers::serial::RateLimit = $crate::drivers::serial::RateLimit::new();
+        $crate::drivers::serial::log_ratelimited(
+            &LIMIT,
+            $crate::drivers::serial::Level::$level,
+            module_path!(),
+            format_args!($($arg)*),
+        )
+    }};
 }
+
+macro_rules! kerr { ($($arg:tt)*) => { klog!(Error, $($arg)*) }; }
+macro_rules! kwarn { ($($arg:tt)*) => { klog!(Warn, $($arg)*) }; }
+macro_rules! kinfo { ($($arg:tt)*) => { klog!(Info, $($arg)*) }; }
+
+macro_rules! kerr_once { ($($arg:tt)*) => { klog_once!(Error, $($arg)*) }; }
+macro_rules! kwarn_once { ($($arg:tt)*) => { klog_once!(Warn, $($arg)*) }; }
+macro_rules! kinfo_once { ($($arg:tt)*) => { klog_once!(Info, $($arg)*) }; }
+
+macro_rules! kerr_ratelimited { ($($arg:tt)*) => { klog_ratelimited!(Error, $($arg)*) }; }
+macro_rules! kwarn_ratelimited { ($($arg:tt)*) => { klog_ratelimited!(Warn, $($arg)*) }; }
+macro_rules! kinfo_ratelimited { ($($arg:tt)*) => { klog_ratelimited!(Info, $($arg)*) }; }

@@ -138,7 +138,7 @@ impl Disk {
         let deadline = timer::uptime_ms() + COMMAND_TIMEOUT_MS;
         for spins in 0u32.. {
             if p.rd32(PX_IS) & IS_TFES != 0 {
-                kprintln!("ahci: {}: command 0x{command:x} failed (status 0x{:x})", self.name, p.rd32(PX_TFD));
+                kerr_ratelimited!("{}: command 0x{command:x} failed (status 0x{:x})", self.name, p.rd32(PX_TFD));
                 return false;
             }
             if p.rd32(PX_CI) & 1 == 0 {
@@ -146,7 +146,7 @@ impl Disk {
             }
             if spins > 100_000 {
                 if timer::uptime_ms() > deadline {
-                    kprintln!("ahci: {}: command 0x{command:x} timed out", self.name);
+                    kerr_ratelimited!("{}: command 0x{command:x} timed out", self.name);
                     return false;
                 }
                 timer::idle();
