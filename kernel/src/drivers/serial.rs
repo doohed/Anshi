@@ -126,13 +126,21 @@ macro_rules! kprintln {
 }
 
 /// Leveled kernel log lines: `kerr!("nvme: reset failed")` prints
-/// `error: nvme: reset failed`, the tag colored on the screen and in a
-/// terminal on the serial port. Same destinations as kprintln!.
+/// `[   3.410] error: nvme: reset failed` -- seconds since boot (timer
+/// ticks, so 10 ms steps; 0.000 before the timer runs), then the tag,
+/// colored on the screen and in a terminal on the serial port. Same
+/// destinations as kprintln!.
 #[allow(unused_macros)]
 macro_rules! klog {
-    ($tag:literal, $($arg:tt)*) => {
-        kprint!(concat!($tag, " {}\n"), format_args!($($arg)*))
-    };
+    ($tag:literal, $($arg:tt)*) => {{
+        let ms = $crate::drivers::timer::uptime_ms();
+        kprint!(
+            concat!("[{:>5}.{:03}] ", $tag, " {}\n"),
+            ms / 1000,
+            ms % 1000,
+            format_args!($($arg)*)
+        )
+    }};
 }
 
 #[allow(unused_macros)]
