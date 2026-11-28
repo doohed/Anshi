@@ -71,13 +71,13 @@ pub fn init() {
         if (19..=21).contains(&century) { century as i64 * 100 + bcd(year) as i64 } else { 2000 + bcd(year) as i64 };
     let (month, day) = (bcd(month) as u32, bcd(day) as u32);
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || full_year < 2000 {
-        kprintln!("rtc: clock unreadable or unset -- wall-clock time unknown");
+        kwarn!("clock unreadable or unset -- wall-clock time unknown");
         return;
     }
     let secs =
         days_from_civil(full_year, month, day) * 86_400 + hour as i64 * 3600 + bcd(min) as i64 * 60 + bcd(sec) as i64;
     unsafe { *BASE_MS.get() = (secs as u64 * 1000).saturating_sub(timer::uptime_ms()) };
-    kprintln!("rtc: {full_year:04}-{month:02}-{day:02} {hour:02}:{:02}:{:02} UTC", bcd(min), bcd(sec));
+    kinfo!("{full_year:04}-{month:02}-{day:02} {hour:02}:{:02}:{:02} UTC", bcd(min), bcd(sec));
 }
 
 /// Milliseconds since 1970-01-01 UTC, or None if the clock wasn't read.

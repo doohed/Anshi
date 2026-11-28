@@ -174,7 +174,7 @@ impl Snd {
 /// there's none -- non-fatal, audio is just skipped.
 pub fn init() -> bool {
     let Some(pci) = pci::find_device(PCI_VENDOR_ID, PCI_DEVICE_ID) else {
-        kprintln!("virtio-snd: no sound device found -- boot QEMU with -device virtio-sound-pci");
+        kinfo!("no sound device found -- boot QEMU with -device virtio-sound-pci");
         return false;
     };
     let Some(dev) = VirtioDevice::new(pci).filter(|d| d.negotiate_features(0)) else { return false };
@@ -183,7 +183,7 @@ pub fn init() -> bool {
 
     let cfg = dev.device_cfg.cast::<Config>();
     let streams = vread!(cfg, streams);
-    kprintln!("virtio-snd: {} jack(s), {streams} stream(s), {} chmap(s)", vread!(cfg, jacks), vread!(cfg, chmaps));
+    kinfo!("{} jack(s), {streams} stream(s), {} chmap(s)", vread!(cfg, jacks), vread!(cfg, chmaps));
 
     let mut s = Snd {
         controlq,
@@ -196,11 +196,11 @@ pub fn init() -> bool {
         tx_bounce: vec![0; PERIOD_BYTES],
     };
     if streams == 0 || !s.stream0_is_output() {
-        kprintln!("virtio-snd: stream 0 is not an output stream -- no playback available");
+        kwarn!("stream 0 is not an output stream -- no playback available");
         return false;
     }
     unsafe { *SND.get() = Some(s) };
-    kprintln!("virtio-snd: ready");
+    kinfo!("ready");
     true
 }
 
@@ -218,7 +218,7 @@ pub fn open(rate_hz: u32, channels: u8) -> bool {
     }
     for (code, what) in [(R_PCM_SET_PARAMS, "SET_PARAMS"), (R_PCM_PREPARE, "PREPARE"), (R_PCM_START, "START")] {
         if !s.pcm_ctrl(code, channels, PCM_FMT_S16, rate) {
-            kprintln!("virtio-snd: PCM_{what} failed");
+            kerr!("PCM_{what} failed");
             return false;
         }
     }

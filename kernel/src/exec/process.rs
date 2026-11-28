@@ -148,7 +148,7 @@ fn next_pid() -> i32 {
 /// new pid, or None (after saying why).
 pub fn spawn(image: &[u8], argv: &[&[u8]], cwd: *mut Vnode, parent_pid: i32) -> Option<i32> {
     let Some(i) = alloc_slot() else {
-        kprintln!("process: too many processes (max {MAX_PROCESSES})");
+        kerr!("too many processes (max {MAX_PROCESSES})");
         return None;
     };
     let task = elf::load(image, argv, &[], cwd)?;

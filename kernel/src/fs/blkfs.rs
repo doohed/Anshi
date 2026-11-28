@@ -123,37 +123,37 @@ pub fn load() -> bool {
     }
     let mut sb = vec![0u8; SECTOR_SIZE as usize];
     if !blk::read(0, sb.as_mut_ptr(), 1) {
-        kprintln!("blkfs: failed to read the superblock");
+        kerr!("failed to read the superblock");
         return false;
     }
     let magic = u32::from_le_bytes(sb[0..4].try_into().unwrap());
     let version = u32::from_le_bytes(sb[4..8].try_into().unwrap());
     let total_size = u64::from_le_bytes(sb[8..16].try_into().unwrap());
     if magic != MAGIC {
-        kprintln!("blkfs: no filesystem on disk yet -- will format on first save");
+        kinfo!("no filesystem on disk yet -- will format on first save");
         return true;
     }
     if version != VERSION {
-        kprintln!("blkfs: on-disk version {version} unsupported (expected {VERSION}) -- ignoring");
+        kwarn!("on-disk version {version} unsupported (expected {VERSION}) -- ignoring");
         return true;
     }
     if total_size == 0 {
-        kprintln!("blkfs: loaded empty filesystem");
+        kinfo!("loaded empty filesystem");
         return true;
     }
 
     let sectors = total_size.div_ceil(SECTOR_SIZE);
     let mut buf = vec![0u8; (sectors * SECTOR_SIZE) as usize];
     if !blk::read(1, buf.as_mut_ptr(), sectors as u32) {
-        kprintln!("blkfs: failed to read filesystem data");
+        kerr!("failed to read filesystem data");
         return false;
     }
     let mut reader = Reader { buf: &buf[..total_size as usize], pos: 0 };
     if reader.node(None).is_none() {
-        kprintln!("blkfs: on-disk data is corrupt -- ignoring, starting with an empty filesystem");
+        kerr!("on-disk data is corrupt -- ignoring, starting with an empty filesystem");
         return false;
     }
-    kprintln!("blkfs: loaded {total_size} bytes from disk");
+    kinfo!("loaded {total_size} bytes from disk");
     true
 }
 
@@ -171,7 +171,7 @@ pub fn save() -> bool {
     let sectors = total_size.div_ceil(SECTOR_SIZE);
     let capacity = blk::capacity_sectors();
     if 1 + sectors > capacity {
-        kprintln!("blkfs: filesystem too large for the disk ({} sectors needed, {capacity} available)", 1 + sectors);
+        kerr!("filesystem too large for the disk ({} sectors needed, {capacity} available)", 1 + sectors);
         return false;
     }
     data.resize((sectors * SECTOR_SIZE) as usize, 0);
@@ -181,9 +181,9 @@ pub fn save() -> bool {
     sb[4..8].copy_from_slice(&VERSION.to_le_bytes());
     sb[8..16].copy_from_slice(&total_size.to_le_bytes());
     if !blk::write(0, sb.as_ptr(), 1) || (sectors > 0 && !blk::write(1, data.as_ptr(), sectors as u32)) {
-        kprintln!("blkfs: write failed");
+        kerr!("write failed");
         return false;
     }
-    kprintln!("blkfs: saved {total_size} bytes ({sectors} sectors)");
+    kinfo!("saved {total_size} bytes ({sectors} sectors)");
     true
 }

@@ -25,11 +25,11 @@ fn read_check(dev: &mut BlockDevice, a: &mut [u8], b: &mut [u8]) -> bool {
     let sectors = (CHUNK as u64 / sector).min(dev.sector_count);
     let bytes = (sectors * sector) as usize;
     if !dev.read(0, sectors, &mut a[..bytes]) || !dev.read(0, sectors, &mut b[..bytes]) {
-        kprintln!("disktest: {}: read failed", dev.name);
+        kerr!("{}: read failed", dev.name);
         return false;
     }
     if a[..bytes] != b[..bytes] {
-        kprintln!("disktest: {}: two reads of the same sectors DIFFER", dev.name);
+        kerr!("{}: two reads of the same sectors DIFFER", dev.name);
         return false;
     }
     kprintln!("disktest: {}: first {} KiB read twice, identical", dev.name, bytes / 1024);
@@ -42,7 +42,7 @@ fn read_check(dev: &mut BlockDevice, a: &mut [u8], b: &mut [u8]) -> bool {
     let start = timer::uptime_ms();
     for done in (0..bytes).step_by(CHUNK) {
         if !dev.read(done / sector, CHUNK as u64 / sector, a) {
-            kprintln!("disktest: {}: read failed at byte {done}", dev.name);
+            kerr!("{}: read failed at byte {done}", dev.name);
             return false;
         }
     }
@@ -58,17 +58,17 @@ fn read_check(dev: &mut BlockDevice, a: &mut [u8], b: &mut [u8]) -> bool {
 fn write_check(dev: &mut BlockDevice, saved: &mut [u8], buf: &mut [u8]) -> bool {
     let sectors = CHUNK as u64 / dev.sector_size as u64;
     if dev.sector_count < 4 * sectors {
-        kprintln!("disktest: {}: too small for the write check", dev.name);
+        kerr!("{}: too small for the write check", dev.name);
         return false;
     }
     let lba = (dev.sector_count / 2) & !(sectors - 1);
     if !dev.read(lba, sectors, saved) {
-        kprintln!("disktest: {}: reading the region to save it failed", dev.name);
+        kerr!("{}: reading the region to save it failed", dev.name);
         return false;
     }
     buf.iter_mut().enumerate().for_each(|(i, b)| *b = pattern(i));
     if !dev.write(lba, sectors, buf) {
-        kprintln!("disktest: {}: write failed", dev.name);
+        kerr!("{}: write failed", dev.name);
         return false;
     }
     buf.fill(0);
@@ -95,7 +95,7 @@ pub fn run(dev: &mut BlockDevice, write: bool) -> bool {
         return read_check(dev, &mut a, &mut b);
     }
     if !block::writes_allowed() {
-        kprintln!("disktest: writes are locked (boot with allow-disk-writes to test them)");
+        kerr!("writes are locked (boot with allow-disk-writes to test them)");
         return false;
     }
     write_check(dev, &mut a, &mut b)

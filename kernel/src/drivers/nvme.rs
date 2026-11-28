@@ -191,8 +191,8 @@ impl Nvme {
             Some(0) => true,
             status => {
                 let what = if opcode == IO_READ { "read" } else { "write" };
-                kprintln!(
-                    "nvme: {what} of {count} sectors at {lba} failed (status 0x{:x})",
+                kerr_ratelimited!(
+                    "{what} of {count} sectors at {lba} failed (status 0x{:x})",
                     status.map_or(0xFFFF_FFFF, u32::from)
                 );
                 false
@@ -246,7 +246,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
     let timeout_ms = ((cap >> 24) & 0xFF) as u32 * 500 + 500;
     let stride = 4u32 << ((cap >> 32) & 0xF);
     if (cap >> 48) & 0xF != 0 {
-        kprintln!("nvme: controller can't use 4 KiB pages");
+        kerr!("controller can't use 4 KiB pages");
         return None;
     }
 
@@ -254,7 +254,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
     // queues, enable.
     regs.wr32(REG_CC, regs.rd32(REG_CC) & !CC_ENABLE);
     if !wait_ready(regs, 0, timeout_ms) {
-        kprintln!("nvme: controller won't disable");
+        kerr!("controller won't disable");
         return None;
     }
     let admin = queue(regs, 0, stride)?;
@@ -264,7 +264,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
     regs.wr32(REG_INTMS, 0xFFFF_FFFF); // Polled.
     regs.wr32(REG_CC, CC_IOSQES | CC_IOCQES | CC_ENABLE);
     if !wait_ready(regs, 1, timeout_ms) || regs.rd32(REG_CSTS) & CSTS_FATAL != 0 {
-        kprintln!("nvme: controller won't enable");
+        kerr!("controller won't enable");
         return None;
     }
 
@@ -278,7 +278,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
         sector_size: 0,
     };
     if !c.identify(1, 0) {
-        kprintln!("nvme: Identify Controller failed"); // CNS 1: the controller
+        kerr!("Identify Controller failed"); // CNS 1: the controller
         return None;
     }
     let model = trimmed(&c.bounce(64)[24..64]);
@@ -290,7 +290,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
 
     c.nsid = 1;
     if !c.identify(0, c.nsid) {
-        kprintln!("nvme: Identify Namespace failed"); // CNS 0: namespace 1
+        kerr!("Identify Namespace failed"); // CNS 0: namespace 1
         return None;
     }
     let id = c.bounce(4096);
@@ -298,7 +298,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
     let format = (id[26] & 0xF) as usize;
     let lbads = id[128 + format * 4 + 2] as u32;
     if sectors == 0 || !(9..=12).contains(&lbads) {
-        kprintln!("nvme: namespace 1 is unusable ({sectors} sectors, 2^{lbads} bytes each)");
+        kerr!("namespace 1 is unusable ({sectors} sectors, 2^{lbads} bytes each)");
         return None;
     }
 
@@ -314,7 +314,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
         ..Default::default()
     };
     if c.submit(false, create_cq) != Some(0) {
-        kprintln!("nvme: creating the I/O completion queue failed");
+        kerr!("creating the I/O completion queue failed");
         return None;
     }
     let create_sq = SqEntry {
@@ -325,7 +325,7 @@ fn start(pci: &PciDevice) -> Option<(Nvme, String, u64, u32)> {
         ..Default::default()
     };
     if c.submit(false, create_sq) != Some(0) {
-        kprintln!("nvme: creating the I/O submission queue failed");
+        kerr!("creating the I/O submission queue failed");
         return None;
     }
 
@@ -343,14 +343,7 @@ pub fn init() -> i32 {
             break;
         }
         let Some(pci) = pci::find_class_nth(0x01, 0x08, 0x02, i) else { break };
-        kprintln!(
-            "nvme: controller at {}:{}.{} ({:x}:{:x})",
-            pci.bus,
-            pci.slot,
-            pci.func,
-            pci.vendor_id,
-            pci.device_id
-        );
+        kinfo!("controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
         let Some((c, model, sectors, max_sectors)) = start(pci) else { continue };
         let sector_size = c.sector_size;
         block::register(format!("nvme{count}"), model, sector_size, sectors, max_sectors, Box::new(c));

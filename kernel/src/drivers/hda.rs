@@ -254,7 +254,7 @@ impl Hda {
             }
         }
         self.command_timeouts += 1;
-        kprintln!("hda: codec {} stopped answering (verb 0x{:x} to node 0x{:x})", self.codec, verb_and_payload, nid);
+        kerr_ratelimited!("codec {} stopped answering (verb 0x{:x} to node 0x{:x})", self.codec, verb_and_payload, nid);
         0xFFFF_FFFF
     }
 
@@ -487,7 +487,7 @@ impl Hda {
             DEVICE_SPEAKER => "speaker",
             _ => "headphones",
         };
-        kprintln!("hda: {name} (pin 0x{pin:x}) <- DAC 0x{dac:x}, {} hops", len - 1);
+        kinfo!("{name} (pin 0x{pin:x}) <- DAC 0x{dac:x}, {} hops", len - 1);
         true
     }
 
@@ -501,7 +501,7 @@ impl Hda {
         self.afg =
             (first..first + (sub & 0xFF)).find(|&nid| self.param(nid, PARAM_FUNCTION_TYPE) & 0xFF == 1).unwrap_or(0);
         if self.afg == 0 {
-            kprintln!("hda: codec {} ({:x}:{:x}): no audio function", self.codec, vendor >> 16, vendor & 0xFFFF);
+            kwarn!("codec {} ({:x}:{:x}): no audio function", self.codec, vendor >> 16, vendor & 0xFFFF);
             return 0;
         }
         self.verb(self.afg, VERB_SET_POWER_STATE, 0);
@@ -524,7 +524,7 @@ impl Hda {
         if self.command_timeouts > 0 {
             return 0;
         }
-        kprintln!("hda: codec {}: {:x}:{:x}, {count} widgets", self.codec, vendor >> 16, vendor & 0xFFFF);
+        kinfo!("codec {}: {:x}:{:x}, {count} widgets", self.codec, vendor >> 16, vendor & 0xFFFF);
 
         self.dac_count = 0;
         let mut routed = 0;
@@ -561,14 +561,14 @@ impl Hda {
 
         let (b, s, f) = (pci.bus, pci.slot, pci.func);
         if !self.reset_controller() {
-            kprintln!("hda: {b}:{s}.{f}: controller reset timed out");
+            kerr!("{b}:{s}.{f}: controller reset timed out");
             return false;
         }
         self.regs.wr32(INTCTL, 0); // Polled.
         let codecs = self.regs.rd16(STATESTS);
         self.regs.wr16(STATESTS, codecs);
         if codecs == 0 {
-            kprintln!("hda: {b}:{s}.{f}: no codecs");
+            kwarn!("{b}:{s}.{f}: no codecs");
             return false;
         }
         if !self.start_rings() {
@@ -578,7 +578,7 @@ impl Hda {
         let gcap = self.regs.rd16(GCAP);
         let input_streams = ((gcap >> 8) & 0xF) as u32;
         if (gcap >> 12) & 0xF == 0 {
-            kprintln!("hda: {b}:{s}.{f}: no output streams");
+            kwarn!("{b}:{s}.{f}: no output streams");
             return false;
         }
         self.stream_base = sd_base(input_streams); // Output streams come after the inputs.
@@ -589,7 +589,7 @@ impl Hda {
                 return true;
             }
         }
-        kprintln!("hda: {b}:{s}.{f}: no analog outputs (HDMI/DP audio needs a GPU driver)");
+        kwarn!("{b}:{s}.{f}: no analog outputs (HDMI/DP audio needs a GPU driver)");
         false
     }
 
@@ -735,7 +735,7 @@ impl Hda {
                         last_played = self.played;
                         stalled_since = timer::uptime_ms();
                     } else if timer::uptime_ms() - stalled_since > 1000 {
-                        kprintln!("hda: playback stalled -- the stream isn't moving");
+                        kerr!("playback stalled -- the stream isn't moving");
                         self.stop_stream();
                         self.open = false;
                         return false;
@@ -788,7 +788,7 @@ pub fn init() -> bool {
     let h = hda();
     for i in 0.. {
         let Some(pci) = pci::find_class_nth(0x04, 0x03, 0x00, i) else { break };
-        kprintln!("hda: controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
+        kinfo!("controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
         if !h.try_controller(pci) {
             if !h.regs.0.is_null() {
                 h.regs.wr8(CORBCTL, 0); // Leave it quiet: no ring DMA left running.
@@ -801,7 +801,7 @@ pub fn init() -> bool {
         let (Some((buffer, buffer_phys)), Some((bdl, bdl_phys))) =
             (dma_pages(BUFFER_BYTES as u64 / PAGE_SIZE), dma_pages(1))
         else {
-            kprintln!("hda: out of memory");
+            kerr!("out of memory");
             return false;
         };
         (h.buffer, h.buffer_phys, h.bdl, h.bdl_phys) = (buffer, buffer_phys, bdl.cast(), bdl_phys);

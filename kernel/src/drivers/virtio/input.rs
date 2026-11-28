@@ -87,14 +87,14 @@ pub fn init() -> bool {
         let mut buf = [0u8; 64];
         let name = device_name(dev.device_cfg.cast(), &mut buf);
         let name = core::str::from_utf8(name).unwrap_or("?");
-        kprintln!("virtio-input: found \"{name}\" at {}:{}.{}", pci.bus, pci.slot, pci.func);
+        kinfo!("found \"{name}\" at {}:{}.{}", pci.bus, pci.slot, pci.func);
         if name.to_ascii_lowercase().contains("keyboard") {
             found = Some(dev);
             break;
         }
     }
     let Some(dev) = found else {
-        kprintln!("virtio-input: no keyboard device found -- boot QEMU with -device virtio-keyboard-pci");
+        kinfo!("no keyboard device found -- boot QEMU with -device virtio-keyboard-pci");
         return false;
     };
 
@@ -106,7 +106,7 @@ pub fn init() -> bool {
 
     let page = pmm::alloc_page();
     if page == 0 {
-        kprintln!("virtio-input: out of memory");
+        kerr!("out of memory");
         return false;
     }
     let events: *mut Event = phys_to_virt(page);
@@ -116,7 +116,7 @@ pub fn init() -> bool {
     let mut kb = Keyboard { eventq, events, shift_held: false, ctrl_held: false, pending: &[] };
     (0..count).for_each(|i| kb.post(i));
     unsafe { *KEYBOARD.get() = Some(kb) };
-    kprintln!("virtio-input: keyboard ready ({count} event buffers posted)");
+    kinfo!("keyboard ready ({count} event buffers posted)");
     true
 }
 

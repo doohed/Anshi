@@ -159,9 +159,9 @@ pub fn init() {
         sources.push("virtio-rng");
     }
     if good {
-        kprintln!("random: seeded from {}", sources.join(", "));
+        kinfo!("seeded from {}", sources.join(", "));
     } else {
-        kprintln!("random: WARNING -- no hardware source, seeded from timing jitter only (weak for TLS)");
+        kwarn!("no hardware source, seeded from timing jitter only (weak for TLS)");
     }
 }
 

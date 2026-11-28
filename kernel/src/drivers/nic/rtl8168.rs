@@ -500,7 +500,7 @@ impl Rtl {
         if matches!(self.ver, 28 | 31) {
             // The 8168dp reach their PHY through yet another interface,
             // not ported: the firmware's PHY setup stands.
-            kprintln!("rtl8168: {}: PHY left as the firmware set it up", self.name);
+            kinfo!("{}: PHY left as the firmware set it up", self.name);
             return;
         }
         let bmcr = self.mii_read(MII_BMCR).unwrap_or(0);
@@ -930,14 +930,14 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(Rtl, [u8; 6])> {
     dev.write16(0x04, dev.read16(0x04) | 0x0406);
     disable_pcie_aspm(dev);
     let Some(base) = mmio_bar(dev) else {
-        kprintln!("rtl8168: no memory BAR");
+        kerr!("no memory BAR");
         return None;
     };
     let regs = Regs(vmm::map_mmio(base, MMIO_SIZE));
 
     let txconfig = regs.rd32(TX_CONFIG);
     if txconfig == !0 {
-        kprintln!("rtl8168: the card doesn't answer (TxConfig reads all ones)");
+        kerr!("the card doesn't answer (TxConfig reads all ones)");
         return None;
     }
     let mut xid = ((txconfig >> 20) & 0xfcf) as u16;
@@ -947,11 +947,11 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(Rtl, [u8; 6])> {
         chip = None;
     }
     let Some(&(_, _, ver, name)) = chip else {
-        kprintln!("rtl8168: unknown revision, XID {xid:03x} -- not driven");
+        kwarn!("unknown revision, XID {xid:03x} -- not driven");
         return None;
     };
     if ver < 17 {
-        kprintln!("rtl8168: {name} (XID {xid:03x}) is too old for this driver");
+        kwarn!("{name} (XID {xid:03x}) is too old for this driver");
         return None;
     }
 
@@ -982,7 +982,7 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(Rtl, [u8; 6])> {
     nic.hw_initialize();
     let mac = nic.read_mac();
     if mac == [0; 6] || mac == [0xff; 6] || mac[0] & 1 != 0 {
-        kprintln!("rtl8168: {name}: no valid MAC address");
+        kerr!("{name}: no valid MAC address");
         return None;
     }
     nic.set_mac(mac);
@@ -991,8 +991,8 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(Rtl, [u8; 6])> {
     nic.fill_rings();
     nic.hw_start();
     let tuned = matches!(ver, 46 | 48 | 61 | 63..);
-    kprintln!(
-        "rtl8168: {name} (XID {xid:03x}, VER_{ver}){}",
+    kinfo!(
+        "{name} (XID {xid:03x}, VER_{ver}){}",
         if tuned { "" } else { " -- this revision gets only the common setup, not its own tuning" }
     );
     Some((nic, mac))
@@ -1008,7 +1008,7 @@ pub fn init() -> usize {
             let Some((nic, mac)) = bring_up(dev) else { continue };
             let (name, link) = (nic.name, nic.speed());
             if super::register(name, mac, Box::new(nic)).is_some() {
-                kprintln!("rtl8168: ready, mac {}, link {link}", Mac(mac));
+                kinfo!("ready, mac {}, link {link}", Mac(mac));
                 found += 1;
             }
         }

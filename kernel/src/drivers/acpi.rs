@@ -85,7 +85,7 @@ fn parse_fadt(f: &[u8]) {
         port = u32_at(f, FADT_PM_TMR_BLK) as u64;
     }
     if port == 0 || port > 0xFFFF {
-        kprintln!("acpi: FADT has no I/O-port PM timer");
+        kwarn!("FADT has no I/O-port PM timer");
         return;
     }
     let ext = f.len() >= FADT_FLAGS + 4 && u32_at(f, FADT_FLAGS) & FADT_FLAG_TMR_VAL_EXT != 0;
@@ -98,20 +98,20 @@ fn parse_fadt(f: &[u8]) {
 /// through vmm::map_mmio()). True if the FADT was found.
 pub fn init() -> bool {
     let Some(rsdp) = requests::rsdp().filter(|r| !r.address.is_null()) else {
-        kprintln!("acpi: no RSDP from the bootloader");
+        kerr!("no RSDP from the bootloader");
         return false;
     };
     let rsdp_phys = rsdp.address as u64;
     let rsdp = unsafe { (vmm::map_mmio(rsdp_phys, size_of::<Rsdp>() as u64) as *const Rsdp).read_unaligned() };
     if &rsdp.signature != b"RSD PTR " {
-        kprintln!("acpi: bad RSDP signature");
+        kerr!("bad RSDP signature");
         return false;
     }
 
     let use_xsdt = rsdp.revision >= 2 && rsdp.xsdt_address != 0;
     let name = if use_xsdt { "XSDT" } else { "RSDT" };
     let Some(root) = map_table(if use_xsdt { rsdp.xsdt_address } else { rsdp.rsdt_address as u64 }) else {
-        kprintln!("acpi: unreadable {name}");
+        kerr!("unreadable {name}");
         return false;
     };
 
@@ -124,14 +124,11 @@ pub fn init() -> bool {
             && &table[..4] == b"FACP"
         {
             parse_fadt(table);
-            kprintln!(
-                "acpi: {name} with {count} tables; PM timer {}",
-                if pm_timer_present() { "found" } else { "missing" }
-            );
+            kinfo!("{name} with {count} tables; PM timer {}", if pm_timer_present() { "found" } else { "missing" });
             return true;
         }
     }
-    kprintln!("acpi: no FADT among {count} tables");
+    kerr!("no FADT among {count} tables");
     false
 }
 

@@ -434,7 +434,7 @@ impl Xhci {
         self.cmd_trb.set(self.cmd.push(param, 0, control));
         self.ring_doorbell(0, 0);
         if !self.wait_flag(&self.cmd_done, 1000) {
-            kprintln!("xhci: command {} timed out", get_type(control));
+            kerr!("xHCI command {} timed out", get_type(control));
             return 0;
         }
         self.cmd_cc.get()
@@ -537,7 +537,7 @@ impl UsbDevice {
         self.ctrl_done.set(false);
         self.hc.ring_doorbell(self.slot.get() as u32, 1);
         if !self.hc.wait_flag(&self.ctrl_done, 1000) {
-            kprintln!("usb: port {}: control request 0x{request:x} timed out", self.port);
+            kerr!("port {}: control request 0x{request:x} timed out", self.port);
             return false;
         }
         let cc = self.ctrl_cc.get();
@@ -580,7 +580,7 @@ impl UsbDevice {
 
         let cc = self.configure_endpoint();
         if cc != CC_SUCCESS {
-            kprintln!("usb: port {}: configuring endpoint 0x{ep_address:x} failed ({cc})", self.port);
+            kerr!("port {}: configuring endpoint 0x{ep_address:x} failed ({cc})", self.port);
             return None;
         }
         self.on_transfer[dci as usize].set(Some(f));
@@ -606,7 +606,7 @@ impl UsbDevice {
 
         let cc = self.configure_endpoint();
         if cc != CC_SUCCESS {
-            kprintln!("usb: port {}: configuring bulk endpoint 0x{ep_address:x} failed ({cc})", self.port);
+            kerr!("port {}: configuring bulk endpoint 0x{ep_address:x} failed ({cc})", self.port);
             return None;
         }
         Some(dci)
@@ -747,7 +747,7 @@ impl Xhci {
     fn address_device(&self, dev: &'static UsbDevice) -> bool {
         let cc = self.run_command(0, trb_type(TRB_ENABLE_SLOT));
         if cc != CC_SUCCESS {
-            kprintln!("usb: port {}: no free device slot ({cc})", dev.port);
+            kerr!("port {}: no free device slot ({cc})", dev.port);
             return false;
         }
         let slot = self.cmd_slot.get() as u8;
@@ -764,7 +764,7 @@ impl Xhci {
 
         let cc = self.run_command(dev.in_ctx.phys, trb_type(TRB_ADDRESS_DEVICE) | (slot as u32) << 24);
         if cc != CC_SUCCESS {
-            kprintln!("usb: port {}: Address Device failed ({cc})", dev.port);
+            kerr!("port {}: Address Device failed ({cc})", dev.port);
             return false;
         }
         timer::sleep_ms(2); // SET_ADDRESS recovery (USB 2.0 9.2.6.3).
@@ -793,12 +793,12 @@ impl Xhci {
 
     fn enumerate_port(&'static self, i: u32) {
         if !self.port_reset(i) {
-            kprintln!("usb: port {}: reset failed", i + 1);
+            kerr!("port {}: reset failed", i + 1);
             return;
         }
         let speed = ((self.op.rd32(op_portsc(i)) >> 10) & 0xF) as u8;
         let Some(dev) = self.new_device(i, speed) else {
-            kprintln!("usb: port {}: out of memory", i + 1);
+            kerr!("port {}: out of memory", i + 1);
             return;
         };
         self.port_devices[i as usize].set(Some(dev));
@@ -809,19 +809,19 @@ impl Xhci {
         let mut desc = [0u8; 18];
         if !dev.control(0x80, 6, 0x0100, 0, &mut desc[..8]) {
             // GET_DESCRIPTOR(device), 8 bytes
-            kprintln!("usb: port {}: no device descriptor", dev.port);
+            kerr!("port {}: no device descriptor", dev.port);
             return;
         }
         let mps0 = if speed == SPEED_SUPER { 1 << desc[7] } else { desc[7] as u16 };
         if !self.fix_mps0(dev, mps0) || !dev.control(0x80, 6, 0x0100, 0, &mut desc) {
-            kprintln!("usb: port {}: device descriptor failed", dev.port);
+            kerr!("port {}: device descriptor failed", dev.port);
             return;
         }
         dev.dev_class.set(desc[4]);
         dev.vendor.set(u16::from_le_bytes([desc[8], desc[9]]));
         dev.product.set(u16::from_le_bytes([desc[10], desc[11]]));
-        kprintln!(
-            "usb: port {}: {:x}:{:x}, {} speed, class {}",
+        kinfo!(
+            "port {}: {:x}:{:x}, {} speed, class {}",
             dev.port,
             dev.vendor.get(),
             dev.product.get(),
@@ -829,8 +829,8 @@ impl Xhci {
             desc[4]
         );
         if desc[4] == 9 {
-            kprintln!(
-                "usb: port {}: a USB hub -- not supported yet, so nothing behind it works; plug the keyboard straight into the PC",
+            kwarn!(
+                "port {}: a USB hub -- not supported yet, so nothing behind it works; plug the keyboard straight into the PC",
                 dev.port
             );
             return;
@@ -838,7 +838,7 @@ impl Xhci {
 
         let mut config = vec![0u8; PAGE_SIZE as usize];
         if !dev.control(0x80, 6, 0x0200, 0, &mut config[..9]) {
-            kprintln!("usb: port {}: no configuration descriptor", dev.port);
+            kerr!("port {}: no configuration descriptor", dev.port);
             return;
         }
         let total = (u16::from_le_bytes([config[2], config[3]]) as usize).min(PAGE_SIZE as usize);
@@ -858,7 +858,7 @@ impl Xhci {
                 if v & 1 << 16 != 0 {
                     self.cap.wr8(off + 3, 1); // OS-owned semaphore.
                     if !wait_reg(self.cap, off, 1 << 16, 0, 1000) {
-                        kprintln!("xhci: firmware won't release the controller -- taking it anyway");
+                        kwarn!("firmware won't release the xHCI controller -- taking it anyway");
                         self.cap.wr8(off + 2, 0);
                     }
                 }
@@ -877,13 +877,13 @@ impl Xhci {
         // Stop, then reset.
         self.op.wr32(OP_USBCMD, self.op.rd32(OP_USBCMD) & !USBCMD_RUN);
         if !wait_reg(self.op, OP_USBSTS, USBSTS_HCH, USBSTS_HCH, 100) {
-            kprintln!("xhci: controller won't halt");
+            kerr!("xHCI controller won't halt");
             return false;
         }
         self.op.wr32(OP_USBCMD, USBCMD_HCRST);
         timer::sleep_ms(1);
         if !wait_reg(self.op, OP_USBCMD, USBCMD_HCRST, 0, 1000) || !wait_reg(self.op, OP_USBSTS, USBSTS_CNR, 0, 1000) {
-            kprintln!("xhci: controller reset timed out");
+            kerr!("xHCI controller reset timed out");
             return false;
         }
 
@@ -925,7 +925,7 @@ impl Xhci {
 
         self.op.wr32(OP_USBCMD, USBCMD_RUN);
         if !wait_reg(self.op, OP_USBSTS, USBSTS_HCH, 0, 100) {
-            kprintln!("xhci: controller won't start");
+            kerr!("xHCI controller won't start");
             return false;
         }
 
@@ -954,7 +954,7 @@ impl Xhci {
             self.run_command(0, trb_type(TRB_DISABLE_SLOT) | (slot as u32) << 24);
             unsafe { self.dcbaa.get().add(slot as usize).write_volatile(0) };
         }
-        kprintln!("usb: port {}: unplugged", i + 1);
+        kinfo!("port {}: unplugged", i + 1);
     }
 
     /// Clears the port's change bits -- a new status change event only
@@ -1027,17 +1027,10 @@ pub fn init() -> i32 {
     for n in 0.. {
         let Some(pci) = pci::find_class_nth(0x0C, 0x03, 0x30, n) else { break };
         if list.len() == MAX_CONTROLLERS {
-            kprintln!("xhci: more than {MAX_CONTROLLERS} controllers -- ignoring the rest");
+            kwarn!("more than {MAX_CONTROLLERS} xHCI controllers -- ignoring the rest");
             break;
         }
-        kprintln!(
-            "xhci: controller at {}:{}.{} ({:x}:{:x})",
-            pci.bus,
-            pci.slot,
-            pci.func,
-            pci.vendor_id,
-            pci.device_id
-        );
+        kinfo!("xHCI controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
         let hc = probe_controller(pci);
         hc.bios_handoff();
         let hc: &'static Xhci = Box::leak(Box::new(hc));
@@ -1057,13 +1050,7 @@ pub fn init() -> i32 {
         }
         hc.process_events();
         hc.port_changed.iter().for_each(|c| c.set(false)); // Just handled them all.
-        kprintln!(
-            "xhci: {}:{}.{}: {} ports, {connected} connected",
-            hc.pci.bus,
-            hc.pci.slot,
-            hc.pci.func,
-            hc.max_ports
-        );
+        kinfo!("xHCI {}:{}.{}: {} ports, {connected} connected", hc.pci.bus, hc.pci.slot, hc.pci.func, hc.max_ports);
     }
     list.len() as i32
 }

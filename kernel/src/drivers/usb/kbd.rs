@@ -135,7 +135,7 @@ fn on_report(dev: &'static UsbDevice, buf_phys: u64, len: u32, cc: u32) {
         // Most likely unplugged; anything else would need the endpoint
         // reset, and a keyboard that stopped is better than a loop of
         // failing transfers.
-        kprintln!("usb-kbd: port {}: transfer failed ({cc})", dev.port);
+        kwarn!("port {}: transfer failed ({cc})", dev.port);
         if s.repeat_kb == kb {
             s.repeat_usage = 0;
         }
@@ -196,11 +196,11 @@ pub fn probe(dev: &'static UsbDevice, config: &[u8]) -> bool {
 
     if !dev.control_nodata(0x00, 9, config[5] as u16, 0) {
         // SET_CONFIGURATION
-        kprintln!("usb-kbd: port {}: SET_CONFIGURATION failed", dev.port);
+        kerr!("port {}: SET_CONFIGURATION failed", dev.port);
         return false;
     }
     if !dev.control_nodata(0x21, HID_SET_PROTOCOL, 0, interface as u16) {
-        kprintln!("usb-kbd: port {}: can't switch to the boot protocol", dev.port);
+        kerr!("port {}: can't switch to the boot protocol", dev.port);
         return false;
     }
     // Report only on change; repeat is ours. Optional -- some keyboards
@@ -216,7 +216,7 @@ pub fn probe(dev: &'static UsbDevice, config: &[u8]) -> bool {
         dev.queue_in(dci, reports.phys + i * REPORT_STRIDE, 8);
     }
     s.keyboards[kb].dev = Some(dev);
-    kprintln!("usb-kbd: port {}: keyboard ready", dev.port);
+    kinfo!("port {}: keyboard ready", dev.port);
     true
 }
 

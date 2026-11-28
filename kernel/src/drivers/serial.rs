@@ -6,9 +6,6 @@
 //! _once and _ratelimited forms for messages that could repeat endlessly;
 //! and kdebug!, compiled in only with the `debug-log` feature.
 
-// The leveled macros are an API: most have no caller yet.
-#![allow(unused_macros)]
-
 use core::arch::asm;
 use core::fmt;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -478,6 +475,7 @@ macro_rules! klog {
     };
 }
 
+#[allow(unused_macros)] // No caller yet.
 macro_rules! klog_once {
     ($level:ident, $($arg:tt)*) => {{
         static ONCE: $crate::drivers::serial::Once = $crate::drivers::serial::Once::new();
@@ -502,6 +500,7 @@ macro_rules! klog_ratelimited {
 macro_rules! kerr { ($($arg:tt)*) => { klog!(Error, $($arg)*) }; }
 macro_rules! kwarn { ($($arg:tt)*) => { klog!(Warn, $($arg)*) }; }
 macro_rules! kinfo { ($($arg:tt)*) => { klog!(Info, $($arg)*) }; }
+#[allow(unused_macros)] // No caller yet.
 macro_rules! kdebug {
     ($($arg:tt)*) => {
         if cfg!(feature = "debug-log") {
@@ -510,8 +509,11 @@ macro_rules! kdebug {
     };
 }
 
+#[allow(unused_macros)] // No caller yet.
 macro_rules! kerr_once { ($($arg:tt)*) => { klog_once!(Error, $($arg)*) }; }
+#[allow(unused_macros)] // No caller yet.
 macro_rules! kwarn_once { ($($arg:tt)*) => { klog_once!(Warn, $($arg)*) }; }
+#[allow(unused_macros)] // No caller yet.
 macro_rules! kinfo_once { ($($arg:tt)*) => { klog_once!(Info, $($arg)*) }; }
 
 macro_rules! kerr_ratelimited { ($($arg:tt)*) => { klog_ratelimited!(Error, $($arg)*) }; }

@@ -57,7 +57,7 @@ const FRAMEBUFFER_RGB: u8 = 1;
 fn gop_init() -> bool {
     let Some(fb) = requests::framebuffer().filter(|r| r.framebuffer_count > 0).map(|r| unsafe { &**r.framebuffers })
     else {
-        kprintln!("display: no firmware framebuffer from the bootloader");
+        kwarn!("no firmware framebuffer from the bootloader");
         return false;
     };
 
@@ -70,8 +70,8 @@ fn gop_init() -> bool {
         || fb.green_mask_shift != 8
         || fb.blue_mask_shift != 0
     {
-        kprintln!(
-            "display: unsupported framebuffer format ({} bpp, R@{} G@{} B@{})",
+        kerr!(
+            "unsupported framebuffer format ({} bpp, R@{} G@{} B@{})",
             fb.bpp,
             fb.red_mask_shift,
             fb.green_mask_shift,
@@ -83,7 +83,7 @@ fn gop_init() -> bool {
     let bytes = fb.width * fb.height * 4;
     let shadow = pmm::alloc_pages(bytes.div_ceil(PAGE_SIZE));
     if shadow == 0 {
-        kprintln!("display: no memory for a {} KiB framebuffer copy", bytes / 1024);
+        kerr!("no memory for a {} KiB framebuffer copy", bytes / 1024);
         return false;
     }
     let d = display();
@@ -96,7 +96,7 @@ fn gop_init() -> bool {
     unsafe { core::ptr::write_bytes(d.screen.pixels.cast::<u8>(), 0, bytes as usize) };
     d.gop_base = fb.address.cast();
     d.gop_pitch_bytes = fb.pitch;
-    kprintln!("display: GOP framebuffer {}x{}, pitch {} bytes", d.screen.width, d.screen.height, d.gop_pitch_bytes);
+    kinfo!("GOP framebuffer {}x{}, pitch {} bytes", d.screen.width, d.screen.height, d.gop_pitch_bytes);
     true
 }
 

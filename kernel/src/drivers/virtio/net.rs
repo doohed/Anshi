@@ -99,14 +99,14 @@ pub fn init() -> usize {
         let Some(dev) = VirtioDevice::new(pci) else { continue };
         let Some(features) = dev.negotiate(F_MAC | F_STATUS) else { continue };
         if features & F_MAC == 0 || dev.device_cfg.is_null() {
-            kprintln!("virtio-net: device has no MAC address");
+            kerr!("device has no MAC address");
             continue;
         }
         let (Some(rxq), Some(txq)) = (dev.queue(RXQ), dev.queue(TXQ)) else { continue };
         let count = RX_BUFFERS.min(rxq.size);
         let rx_pages = (count as usize * BUF_SIZE).div_ceil(PAGE_SIZE as usize) as u64;
         let (Some(rx), Some(tx)) = (dma::alloc(rx_pages), dma::alloc(1)) else {
-            kprintln!("virtio-net: out of memory");
+            kerr!("out of memory");
             continue;
         };
         dev.driver_ok();
@@ -119,7 +119,7 @@ pub fn init() -> usize {
         (0..count).for_each(|i| net.post(i));
         let link = if net.link_up() { "up" } else { "down" };
         if nic::register("virtio-net", mac, Box::new(net)).is_some() {
-            kprintln!("virtio-net: ready, mac {}, link {link}", Mac(mac));
+            kinfo!("ready, mac {}, link {link}", Mac(mac));
             found += 1;
         }
     }

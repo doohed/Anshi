@@ -161,7 +161,7 @@ impl VirtioDevice {
             device_cfg: core::ptr::null_mut(),
         };
         if pci.read16(PCI_STATUS) & PCI_STATUS_CAP_LIST == 0 {
-            kprintln!("virtio: device has no PCI capability list");
+            kerr!("device has no PCI capability list");
             return None;
         }
         pci.write16(PCI_COMMAND, pci.read16(PCI_COMMAND) | PCI_COMMAND_MEMORY | PCI_COMMAND_BUS_MASTER);
@@ -191,7 +191,7 @@ impl VirtioDevice {
             cap = pci.read8(cap + 1) & 0xFC;
         }
         if dev.common.is_null() || dev.notify_base.is_null() {
-            kprintln!("virtio: missing required common-cfg or notify-cfg capability");
+            kerr!("missing required common-cfg or notify-cfg capability");
             return None;
         }
 
@@ -230,7 +230,7 @@ impl VirtioDevice {
 
         let negotiated = (wanted | 1 << VIRTIO_F_VERSION_1) & offered;
         if negotiated & 1 << VIRTIO_F_VERSION_1 == 0 {
-            kprintln!("virtio: device does not offer VIRTIO_F_VERSION_1");
+            kerr!("device does not offer VIRTIO_F_VERSION_1");
             return None;
         }
         vwrite!(cfg, driver_feature_select, 0);
@@ -240,7 +240,7 @@ impl VirtioDevice {
 
         self.set_status(STATUS_FEATURES_OK);
         if vread!(cfg, device_status) & STATUS_FEATURES_OK == 0 {
-            kprintln!("virtio: device rejected our feature subset");
+            kerr!("device rejected our feature subset");
             vwrite!(cfg, device_status, STATUS_FAILED);
             return None;
         }
@@ -262,14 +262,14 @@ impl VirtioDevice {
         vwrite!(cfg, queue_select, index);
         let max = vread!(cfg, queue_size);
         if max == 0 {
-            kprintln!("virtio: queue {index} not available");
+            kerr!("queue {index} not available");
             return None;
         }
         let size = max.min((PAGE_SIZE as usize / size_of::<Desc>()) as u16);
 
         let (desc_phys, avail_phys, used_phys) = (pmm::alloc_page(), pmm::alloc_page(), pmm::alloc_page());
         if desc_phys == 0 || avail_phys == 0 || used_phys == 0 {
-            kprintln!("virtio: out of memory setting up queue {index}");
+            kerr!("out of memory setting up queue {index}");
             return None;
         }
         for phys in [desc_phys, avail_phys, used_phys] {
@@ -327,7 +327,7 @@ impl Virtqueue {
     pub fn submit_chain(&mut self, buffers: &[Buffer]) {
         let count = buffers.len();
         if count == 0 || count > 8 || (self.num_free as usize) < count {
-            kprintln!("virtio: submit_chain rejected (count={count}, free={})", self.num_free);
+            kerr_ratelimited!("submit_chain rejected (count={count}, free={})", self.num_free);
             return;
         }
         let mut indices = [0u16; 8];

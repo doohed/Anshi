@@ -153,8 +153,8 @@ impl Disk {
             16
         };
         if !self.scsi(&cb[..len], count * self.sector_size, !write) {
-            kprintln!(
-                "usb-storage: {}: {} of {count} sectors at {lba} failed",
+            kerr_ratelimited!(
+                "{}: {} of {count} sectors at {lba} failed",
                 self.name,
                 if write { "write" } else { "read" }
             );
@@ -181,24 +181,24 @@ impl Disk {
     fn start(&mut self) -> Option<(String, u64)> {
         let port = self.dev.port;
         if !self.scsi(&[SCSI_INQUIRY, 0, 0, 0, 36, 0], 36, true) {
-            kprintln!("usb-storage: port {port}: INQUIRY failed");
+            kerr!("port {port}: INQUIRY failed");
             return None;
         }
         let inquiry = self.data(36);
         if inquiry[0] & 0x1F != 0 {
-            kprintln!("usb-storage: port {port}: not a disk (SCSI type {}) -- skipped", inquiry[0] & 0x1F);
+            kinfo!("port {port}: not a disk (SCSI type {}) -- skipped", inquiry[0] & 0x1F);
             return None;
         }
         let trimmed = |b: &[u8]| String::from(String::from_utf8_lossy(b).trim_end_matches([' ', '\0']));
         let model = format!("{} {}", trimmed(&inquiry[8..16]), trimmed(&inquiry[16..32]));
 
         if !self.wait_ready() {
-            kprintln!("usb-storage: port {port}: no medium, or it never became ready");
+            kwarn!("port {port}: no medium, or it never became ready");
             return None;
         }
 
         if !self.scsi(&[SCSI_READ_CAPACITY_10, 0, 0, 0, 0, 0, 0, 0, 0, 0], 8, true) {
-            kprintln!("usb-storage: port {port}: READ CAPACITY failed");
+            kerr!("port {port}: READ CAPACITY failed");
             return None;
         }
         let be32 = |b: &[u8]| u32::from_be_bytes(b[..4].try_into().unwrap());
@@ -218,7 +218,7 @@ impl Disk {
             sector_size = be32(&cap[8..]);
         }
         if ![512, 2048, 4096].contains(&sector_size) {
-            kprintln!("usb-storage: port {port}: unusable sector size {sector_size}");
+            kerr!("port {port}: unusable sector size {sector_size}");
             return None;
         }
         self.sector_size = sector_size;
@@ -280,7 +280,7 @@ pub fn probe(dev: &'static UsbDevice, config: &[u8]) -> bool {
 
     if !dev.control_nodata(0x00, 9, config[5] as u16, 0) {
         // SET_CONFIGURATION
-        kprintln!("usb-storage: port {}: SET_CONFIGURATION failed", dev.port);
+        kerr!("port {}: SET_CONFIGURATION failed", dev.port);
         return false;
     }
     let (Some(dci_in), Some(dci_out), Some(bounce)) =
@@ -292,7 +292,7 @@ pub fn probe(dev: &'static UsbDevice, config: &[u8]) -> bool {
     let mut d =
         Disk { name: name.clone(), dev, interface, ep_in, ep_out, dci_in, dci_out, tag: 0, bounce, sector_size: 0 };
     let Some((model, sectors)) = d.start() else { return false };
-    kprintln!("usb-storage: port {}: {model} registered as {name}", dev.port);
+    kinfo!("port {}: {model} registered as {name}", dev.port);
     let sector_size = d.sector_size;
     block::register(name, model, sector_size, sectors, BOUNCE_BYTES / sector_size, Box::new(d));
     *disk_count += 1;

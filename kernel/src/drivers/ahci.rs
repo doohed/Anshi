@@ -108,7 +108,7 @@ impl Disk {
     fn run(&mut self, command: u8, lba: u64, count: u16, bytes: u32, write: bool) -> bool {
         let p = self.port;
         if !wait_clear(p, PX_TFD, TFD_BSY | TFD_DRQ, 1000) {
-            kprintln!("ahci: {}: drive stays busy", self.name);
+            kerr!("{}: drive stays busy", self.name);
             return false;
         }
         let mut fis = [0u8; 20];
@@ -209,12 +209,12 @@ fn start_port(port: Regs, index: u32, name: String) -> Option<(Disk, String, u32
 
     let mut d = Disk { name, port, list, table: table.as_ptr(), bounce };
     if !d.run(ATA_IDENTIFY, 0, 0, 512, false) {
-        kprintln!("ahci: port {index}: IDENTIFY failed");
+        kerr!("port {index}: IDENTIFY failed");
         return None;
     }
     let id: &[u16] = unsafe { core::slice::from_raw_parts(d.bounce.as_ptr(), 256) };
     if id[83] & 1 << 10 == 0 {
-        kprintln!("ahci: port {index}: drive has no 48-bit addressing -- skipped");
+        kwarn!("port {index}: drive has no 48-bit addressing -- skipped");
         return None;
     }
     let sectors = id[100] as u64 | (id[101] as u64) << 16 | (id[102] as u64) << 32 | (id[103] as u64) << 48;
@@ -223,7 +223,7 @@ fn start_port(port: Regs, index: u32, name: String) -> Option<(Disk, String, u32
         sector_size = (id[117] as u32 | (id[118] as u32) << 16) * 2;
     }
     if sectors == 0 || (sector_size != 512 && sector_size != 4096) {
-        kprintln!("ahci: port {index}: unusable geometry");
+        kerr!("port {index}: unusable geometry");
         return None;
     }
     let model = ata_string(&id[27..47]);
@@ -253,14 +253,7 @@ pub fn init() -> i32 {
         bios_handoff(hba);
         hba.wr32(HBA_GHC, hba.rd32(HBA_GHC) | GHC_AHCI_ENABLE);
         let implemented = hba.rd32(HBA_PI);
-        kprintln!(
-            "ahci: controller at {}:{}.{} ({:x}:{:x})",
-            pci.bus,
-            pci.slot,
-            pci.func,
-            pci.vendor_id,
-            pci.device_id
-        );
+        kinfo!("controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
 
         for p in 0..32 {
             if count == MAX_DISKS {
@@ -275,10 +268,7 @@ pub fn init() -> i32 {
             }
             let sig = regs.rd32(PX_SIG);
             if sig != SIG_ATA {
-                kprintln!(
-                    "ahci: port {p}: {} -- skipped",
-                    if sig == SIG_ATAPI { "CD/DVD drive" } else { "not a disk" }
-                );
+                kinfo!("port {p}: {} -- skipped", if sig == SIG_ATAPI { "CD/DVD drive" } else { "not a disk" });
                 continue;
             }
             let name = format!("sata{count}");

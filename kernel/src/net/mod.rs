@@ -33,7 +33,7 @@ use smoltcp::time::Instant;
 use smoltcp::wire::{DnsQueryType, EthernetAddress, IpAddress, IpCidr, Ipv4Address, Ipv4Cidr, Ipv6Address, Ipv6Cidr};
 
 use crate::drivers::nic::{self, MAX_FRAME, Mac};
-use crate::drivers::{serial, timer};
+use crate::drivers::timer;
 use crate::fs::vfs;
 use crate::random;
 use crate::sync::Global;
@@ -206,9 +206,6 @@ pub struct Stack {
 }
 
 static STACK: Global<Option<Stack>> = Global::new(None);
-/// After boot, status lines go to the serial log only: the screen may
-/// belong to a full-screen program by then.
-static QUIET: Global<bool> = Global::new(false);
 
 pub fn stack() -> Option<&'static mut Stack> {
     unsafe { STACK.get() }.as_mut()
@@ -216,14 +213,6 @@ pub fn stack() -> Option<&'static mut Stack> {
 
 pub fn now() -> Instant {
     Instant::from_millis(timer::uptime_ms() as i64)
-}
-
-fn log(args: core::fmt::Arguments) {
-    if unsafe { *QUIET.get() } {
-        let _ = serial::Serial.write_fmt(format_args!("{args}\n"));
-    } else {
-        kprintln!("{args}");
-    }
 }
 
 fn name(index: usize) -> String {
@@ -267,7 +256,7 @@ impl Iface {
         self.configured_ms = timer::uptime_ms();
 
         let mut line = String::new();
-        let _ = write!(line, "net: {} {address}", name(self.index()));
+        let _ = write!(line, "{} {address}", name(self.index()));
         if let Some(gw) = gateway {
             let _ = write!(line, " via {gw}");
         }
@@ -275,12 +264,12 @@ impl Iface {
             let _ = write!(line, ", dns {s}");
         }
         let how = if self.mode == MODE_STATIC { "static" } else { "dhcp" };
-        log(format_args!("{line} ({how})"));
+        kinfo!("{line} ({how})");
     }
 
     fn clear(&mut self) {
         if self.address.take().is_some() {
-            log(format_args!("net: {} lost its IPv4 address", name(self.index())));
+            kwarn!("{} lost its IPv4 address", name(self.index()));
         }
         self.iface.update_ip_addrs(|addrs| addrs.retain(|a| !matches!(a, IpCidr::Ipv4(_))));
         self.iface.routes_mut().remove_default_ipv4_route();
@@ -312,7 +301,12 @@ impl Iface {
         let link = nic::get(self.phy.dev).is_some_and(|d| d.link_up());
         if link != self.link {
             self.link = link;
-            log(format_args!("net: {} link {}", name(self.index()), if link { "up" } else { "down" }));
+            // Rate-limited: a flapping cable shouldn't flood the log.
+            if link {
+                kinfo_ratelimited!("{} link up", name(self.index()));
+            } else {
+                kwarn_ratelimited!("{} link down", name(self.index()));
+            }
             // A cable coming back may be a different network: ask again.
             if self.mode == MODE_DHCP {
                 self.set_dhcp();
@@ -335,7 +329,7 @@ impl Iface {
         let global = self.global_v6();
         if global != self.logged_v6 {
             for a in global.iter().filter(|a| !self.logged_v6.contains(a)) {
-                log(format_args!("net: {} {a} (slaac)", name(self.index())));
+                kinfo!("{} {a} (slaac)", name(self.index()));
             }
             self.logged_v6 = global;
         }
@@ -462,7 +456,7 @@ fn read_conf() -> Vec<(usize, Static)> {
             Some(Ipv4Cidr::new(parse_ip(ip)?, len))
         });
         let Some(address) = address else {
-            kprintln!("net: {CONF_PATH}: eth{index} is static but has no valid address -- using DHCP");
+            kwarn!("{CONF_PATH}: eth{index} is static but has no valid address -- using DHCP");
             continue;
         };
         out.push((index, (address, get("gateway").and_then(parse_ip), get("dns").and_then(parse_ip))));
@@ -511,7 +505,7 @@ pub fn init() -> bool {
             None => i.set_dhcp(),
         }
         if !i.link {
-            kprintln!("net: {} has no link", dev.name);
+            kwarn!("{} has no link", dev.name);
         }
         ifaces.push(i);
     }
@@ -525,9 +519,8 @@ pub fn init() -> bool {
         core::hint::spin_loop();
     }
     for i in s.ifaces.iter().filter(|i| i.mode == MODE_DHCP && i.link && i.address.is_none()) {
-        kprintln!("net: {} waiting for a DHCP answer", name(i.index()));
+        kinfo!("{} waiting for a DHCP answer", name(i.index()));
     }
-    unsafe { *QUIET.get() = true };
     true
 }
 

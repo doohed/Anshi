@@ -148,7 +148,7 @@ impl Gpu {
         let resp: RespDisplayInfo = self.cmd(&CtrlHdr::new(CMD_GET_DISPLAY_INFO));
         let kind = resp.hdr.kind;
         if kind != RESP_OK_DISPLAY_INFO {
-            kprintln!("virtio-gpu: GET_DISPLAY_INFO failed (resp type 0x{kind:x})");
+            kwarn!("GET_DISPLAY_INFO failed (resp type 0x{kind:x})");
             return None;
         }
         let mode = resp.pmodes[0];
@@ -165,7 +165,7 @@ impl Gpu {
         let resp: CtrlHdr = self.cmd(req);
         let kind = resp.kind;
         if kind != RESP_OK_NODATA {
-            kprintln!("virtio-gpu: {what} failed (0x{kind:x})");
+            kerr_ratelimited!("{what} failed (0x{kind:x})");
         }
         kind == RESP_OK_NODATA
     }
@@ -175,7 +175,7 @@ impl Gpu {
 /// pitch == width). pci::pci_enumerate() must have run.
 pub fn init() -> Option<Framebuffer> {
     let Some(pci) = pci::find_device(PCI_VENDOR_ID, PCI_DEVICE_ID) else {
-        kprintln!("virtio-gpu: device not found");
+        kinfo!("device not found");
         return None;
     };
     let dev = VirtioDevice::new(pci)?;
@@ -184,22 +184,22 @@ pub fn init() -> Option<Framebuffer> {
     }
     let controlq = dev.queue(0)?;
     dev.driver_ok();
-    kprintln!("virtio-gpu: init handshake complete (ACKNOWLEDGE/DRIVER/FEATURES_OK/DRIVER_OK)");
+    kinfo!("init handshake complete (ACKNOWLEDGE/DRIVER/FEATURES_OK/DRIVER_OK)");
 
     let (req, resp) = (pmm::alloc_page(), pmm::alloc_page());
     if req == 0 || resp == 0 {
-        kprintln!("virtio-gpu: out of memory allocating command scratch buffers");
+        kerr!("out of memory allocating command scratch buffers");
         return None;
     }
     let mut gpu = Gpu { controlq, req: phys_to_virt(req), resp: phys_to_virt(resp), width: 0, height: 0 };
 
     let (width, height) = match gpu.display_size() {
         Some((w, h)) => {
-            kprintln!("virtio-gpu: display reports {w}x{h}");
+            kinfo!("display reports {w}x{h}");
             (w, h)
         }
         None => {
-            kprintln!("virtio-gpu: no usable display info, defaulting to {DEFAULT_WIDTH}x{DEFAULT_HEIGHT}");
+            kwarn!("no usable display info, defaulting to {DEFAULT_WIDTH}x{DEFAULT_HEIGHT}");
             (DEFAULT_WIDTH, DEFAULT_HEIGHT)
         }
     };
@@ -219,7 +219,7 @@ pub fn init() -> Option<Framebuffer> {
     let pages = (width as u64 * height as u64 * 4).div_ceil(PAGE_SIZE);
     let fb_phys = pmm::alloc_pages(pages);
     if fb_phys == 0 {
-        kprintln!("virtio-gpu: out of memory allocating {pages}-page framebuffer");
+        kerr!("out of memory allocating {pages}-page framebuffer");
         return None;
     }
     let pixels: *mut u32 = phys_to_virt(fb_phys);
@@ -246,7 +246,7 @@ pub fn init() -> Option<Framebuffer> {
     if !gpu.simple_cmd(&scanout, "SET_SCANOUT") {
         return None;
     }
-    kprintln!("virtio-gpu: resource {RESOURCE_ID} ({width}x{height}) created, backed, and set as scanout 0");
+    kinfo!("resource {RESOURCE_ID} ({width}x{height}) created, backed, and set as scanout 0");
 
     unsafe { *GPU.get() = Some(gpu) };
     Some(Framebuffer { pixels, width, height, pitch: width })

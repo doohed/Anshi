@@ -95,29 +95,29 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
     let strings: usize = argv.iter().chain(envp).map(|s| s.len() + 1).sum();
     let too_long = argv.iter().chain(envp).any(|s| s.len() >= MAX_ARG_LEN);
     if argv.len() > MAX_ARGS || envp.len() > MAX_ARGS || too_long || strings as u64 > ARG_SPACE / 2 {
-        kprintln!("elf: arguments and environment too long");
+        kerr!("arguments and environment too long");
         return None;
     }
     if image.len() < size_of::<Ehdr>() {
-        kprintln!("elf: file too small to be an ELF header");
+        kerr!("file too small to be an ELF header");
         return None;
     }
     let eh = unsafe { image.as_ptr().cast::<Ehdr>().read_unaligned() };
     if &eh.e_ident[..4] != b"\x7fELF" {
-        kprintln!("elf: not an ELF file");
+        kerr!("not an ELF file");
         return None;
     }
     if eh.e_ident[4] != ELFCLASS64 || eh.e_ident[5] != ELFDATA2LSB {
-        kprintln!("elf: not a 64-bit little-endian ELF");
+        kerr!("not a 64-bit little-endian ELF");
         return None;
     }
     if eh.e_machine != EM_X86_64 {
-        kprintln!("elf: not an x86_64 binary");
+        kerr!("not an x86_64 binary");
         return None;
     }
     let (phoff, phnum, phentsize) = (eh.e_phoff, eh.e_phnum as u64, eh.e_phentsize as u64);
     if phoff + phnum * phentsize > image.len() as u64 {
-        kprintln!("elf: program header table out of bounds");
+        kerr!("program header table out of bounds");
         return None;
     }
 
@@ -142,7 +142,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
         }
         let (vaddr, offset, filesz, memsz) = (ph.p_vaddr, ph.p_offset, ph.p_filesz, ph.p_memsz);
         if offset + filesz > image.len() as u64 || filesz > memsz {
-            kprintln!("elf: PT_LOAD segment {i} out of bounds");
+            kerr!("PT_LOAD segment {i} out of bounds");
             return None;
         }
 
@@ -151,7 +151,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
         let pages = (seg_end - seg_start).div_ceil(PAGE_SIZE);
         let base_phys = pmm::alloc_pages(pages);
         if base_phys == 0 {
-            kprintln!("elf: out of memory for segment {i} ({pages} pages)");
+            kerr!("out of memory for segment {i} ({pages} pages)");
             return None;
         }
         let kbase: *mut u8 = phys_to_virt(base_phys);
@@ -199,7 +199,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
 
     let stack_phys = pmm::alloc_pages(USER_STACK_PAGES);
     if stack_phys == 0 {
-        kprintln!("elf: out of memory for the user stack");
+        kerr!("out of memory for the user stack");
         return None;
     }
     let stack_kernel: *mut u8 = phys_to_virt(stack_phys);
@@ -215,7 +215,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
     }
 
     let Some(kernel_stack_top) = alloc_kernel_stack() else {
-        kprintln!("elf: out of memory for the kernel stack");
+        kerr!("out of memory for the kernel stack");
         return None;
     };
     if heap_base == 0 {
@@ -250,7 +250,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
     sp -= words as u64 * 8;
     sp &= !0xF;
     if sp < USER_STACK_TOP - ARG_SPACE {
-        kprintln!("elf: arguments and environment too long");
+        kerr!("arguments and environment too long");
         return None;
     }
     let frame = at(sp).cast::<u64>();

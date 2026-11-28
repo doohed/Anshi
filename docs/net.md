@@ -208,8 +208,11 @@ review the mainstream providers have.
   waits up to 1.5 s for the leases (a real card can need a second just to
   bring its link up), then lets boot carry on; a late lease still lands.
   When a link drops and comes back, DHCP starts over: it may be a
-  different network. After boot, status lines go to the serial log only,
-  so they never draw over a full-screen program.
+  different network. Status lines are leveled log lines, kept for
+  `dmesg`: info when an address or a link arrives, a warning when one is
+  lost, and link changes rate-limited so a flapping cable can't flood
+  the log. Like any log line they also reach the screen after boot;
+  `loglevel=warn` keeps the routine ones off it.
 - **Sockets outlive nothing.** Every way a process dies (`exit()`, a
   crash) closes its sockets, like its stdio pipes. A closed TCP socket
   finishes its goodbye in the background and is reset if that takes more

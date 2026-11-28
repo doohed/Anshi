@@ -52,7 +52,7 @@ fn registry() -> &'static mut Registry {
 pub fn init() {
     registry().writes_allowed = requests::option("allow-disk-writes");
     if writes_allowed() {
-        kprintln!("block: disk writes ALLOWED (allow-disk-writes on the command line)");
+        kwarn!("disk writes ALLOWED (allow-disk-writes on the command line)");
     }
 }
 
@@ -114,7 +114,7 @@ impl BlockDevice {
 
     pub fn write(&mut self, mut lba: u64, count: u64, buf: &[u8]) -> bool {
         if !writes_allowed() {
-            kprintln!("block: refusing to write to {} -- disk writes are locked", self.name);
+            kerr!("refusing to write to {} -- disk writes are locked", self.name);
             return false;
         }
         if !self.in_range(lba, count) {

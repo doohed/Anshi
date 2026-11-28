@@ -25,7 +25,7 @@ pub fn init() -> bool {
     let Some(buf) = dma::alloc(1) else { return false };
     dev.driver_ok();
     unsafe { *RNG.get() = Some(Rng { queue, buf }) };
-    kprintln!("virtio-rng: ready");
+    kinfo!("ready");
     true
 }
 

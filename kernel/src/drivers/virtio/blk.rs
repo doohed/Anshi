@@ -49,7 +49,7 @@ fn blk() -> Option<&'static mut Blk> {
 /// handshake, and reads its capacity. False if there's no virtio-blk.
 pub fn init() -> bool {
     let Some(pci) = pci::find_device(PCI_VENDOR_ID, PCI_DEVICE_ID) else {
-        kprintln!("virtio-blk: no block device found -- boot QEMU with -device virtio-blk-pci");
+        kinfo!("no block device found -- boot QEMU with -device virtio-blk-pci");
         return false;
     };
     let Some(dev) = VirtioDevice::new(pci).filter(|d| d.negotiate_features(0)) else { return false };
@@ -59,7 +59,7 @@ pub fn init() -> bool {
     let capacity_sectors = vread!(dev.device_cfg.cast::<Config>(), capacity);
     let header = Box::new(ReqHeader { kind: 0, reserved: 0, sector: 0 });
     unsafe { *BLK.get() = Some(Blk { requestq, capacity_sectors, header, status: Box::new(0) }) };
-    kprintln!("virtio-blk: ready, {capacity_sectors} sectors ({} MiB)", capacity_sectors * SECTOR_SIZE / (1024 * 1024));
+    kinfo!("ready, {capacity_sectors} sectors ({} MiB)", capacity_sectors * SECTOR_SIZE / (1024 * 1024));
     true
 }
 

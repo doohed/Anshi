@@ -94,13 +94,13 @@ fn start_lapic_timer() -> bool {
     let elapsed = 0xFFFF_FFFF - lapic::read(lapic::REG_TIMER_CURRENT);
     lapic::write(lapic::REG_TIMER_INIT, 0);
     if !waited {
-        kprintln!("timer: nothing to calibrate the LAPIC timer against");
+        kwarn!("nothing to calibrate the LAPIC timer against");
         return false;
     }
 
     let per_tick = elapsed as u64 * 1000 / TIMER_HZ / CALIBRATE_MS as u64;
     if !(100..=0xFFFF_FFFF).contains(&per_tick) {
-        kprintln!("timer: LAPIC timer counted {elapsed} in {CALIBRATE_MS} ms -- not usable");
+        kwarn!("LAPIC timer counted {elapsed} in {CALIBRATE_MS} ms -- not usable");
         return false;
     }
     let t = timer();
@@ -160,7 +160,7 @@ pub fn check() {
     }
     let t = timer();
     if t.source == Source::Lapic {
-        kprintln!("timer: LAPIC timer ticks aren't arriving -- trying the PIT");
+        kwarn!("LAPIC timer ticks aren't arriving -- trying the PIT");
         lapic::write(lapic::REG_LVT_TIMER, LAPIC_LVT_MASKED);
         start_pit();
         t.source = Source::Pit;
@@ -168,7 +168,7 @@ pub fn check() {
             return;
         }
     }
-    kprintln!("timer: PIT ticks aren't arriving -- no timer interrupts at all");
+    kerr!("PIT ticks aren't arriving -- no timer interrupts at all");
     pic::set_mask(0);
     t.source = Source::None;
 }

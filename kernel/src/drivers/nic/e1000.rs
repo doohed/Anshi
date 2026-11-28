@@ -175,7 +175,7 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(E1000, [u8; 6])> {
         base |= (dev.bar[1] as u64) << 32;
     }
     if base == 0 || dev.bar[0] & 1 != 0 {
-        kprintln!("e1000: BAR0 is not a memory BAR");
+        kerr!("BAR0 is not a memory BAR");
         return None;
     }
     let regs = Regs(vmm::map_mmio(base, MMIO_SIZE));
@@ -186,7 +186,7 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(E1000, [u8; 6])> {
     let deadline = timer::uptime_ms() + RESET_TIMEOUT_MS;
     while regs.rd32(CTRL) & CTRL_RST != 0 {
         if timer::uptime_ms() > deadline {
-            kprintln!("e1000: reset timed out");
+            kerr!("reset timed out");
             return None;
         }
         core::hint::spin_loop();
@@ -198,7 +198,7 @@ fn bring_up(dev: &pci::PciDevice) -> Option<(E1000, [u8; 6])> {
     // address 0 at reset.
     let (ral, rah) = (regs.rd32(RAL0), regs.rd32(RAH0));
     if rah & RAH_AV == 0 {
-        kprintln!("e1000: no MAC address loaded");
+        kerr!("no MAC address loaded");
         return None;
     }
     let mac = [ral as u8, (ral >> 8) as u8, (ral >> 16) as u8, (ral >> 24) as u8, rah as u8, (rah >> 8) as u8];
@@ -251,7 +251,7 @@ pub fn init() -> usize {
             let Some((mut nic, mac)) = bring_up(dev) else { continue };
             let link = if nic.link_up() { "up" } else { "down" };
             if super::register("e1000", mac, Box::new(nic)).is_some() {
-                kprintln!("e1000: {id:04x} ready, mac {}, link {link}", Mac(mac));
+                kinfo!("{id:04x} ready, mac {}, link {link}", Mac(mac));
                 found += 1;
             }
         }
