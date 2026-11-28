@@ -117,7 +117,7 @@ fn footer(buf: &mut Buffer, area: Rect) {
 
 fn track_info(buf: &mut Buffer, area: Rect, v: &View) {
     let channels = if v.info.channels == 1 { "mono" } else { "stereo" };
-    let rate = if v.info.rate % 1000 == 0 {
+    let rate = if v.info.rate.is_multiple_of(1000) {
         format!("{} kHz", v.info.rate / 1000)
     } else {
         format!("{}.{} kHz", v.info.rate / 1000, v.info.rate % 1000 / 100)

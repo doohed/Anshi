@@ -29,9 +29,6 @@ use anshi::net::{
 };
 
 const REFRESH_MS: u64 = 500;
-/// How long to wait for the rest of an escape sequence (an arrow key)
-/// before taking a lone ESC as the Esc key.
-const ESC_WAIT_MS: u64 = 40;
 const CONF_DIR: &str = "/etc";
 const CONF_PATH: &core::ffi::CStr = c"/etc/net.conf";
 const TEST_HOST: &str = "example.com";
@@ -50,19 +47,6 @@ pub enum Key {
     Quit,
 }
 
-fn wait_byte(ms: u64) -> Option<u8> {
-    let deadline = anshi::now_ms() + ms;
-    loop {
-        if let KeyPoll::Key(b) = anshi::poll_key() {
-            return Some(b);
-        }
-        if anshi::now_ms() >= deadline {
-            return None;
-        }
-        anshi::sched_yield();
-    }
-}
-
 /// The next key, without waiting for one.
 fn read_key() -> Option<Key> {
     let b = match anshi::poll_key() {
@@ -71,8 +55,8 @@ fn read_key() -> Option<Key> {
         KeyPoll::Key(b) => b,
     };
     Some(match b {
-        0x1b => match wait_byte(ESC_WAIT_MS) {
-            Some(b'[') => match wait_byte(ESC_WAIT_MS) {
+        0x1b => match anshi::escape_byte() {
+            Some(b'[') => match anshi::escape_byte() {
                 Some(b'A') => Key::Up,
                 Some(b'B') => Key::Down,
                 Some(b'Z') => Key::BackTab,

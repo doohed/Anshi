@@ -4,7 +4,7 @@ kernel/src/exec/*.elf.bin
 kernel/src/exec/*.wav.bin
 kernel/target/
 
-# Userland (test payload) build output
+# Userland build output
 userland/**/*.o
 userland/*.elf
 userland/rust/target/

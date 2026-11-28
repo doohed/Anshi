@@ -109,9 +109,10 @@ mount maps ownership back to you — but on a Linux host you'll want to
 
 ## Code style
 
-The kernel is formatted with rustfmt, set up by `kernel/rustfmt.toml`
-(120 columns, `use_small_heuristics = "Max"`). `scripts/format.sh`
-applies it; the generated font tables (`console/font.rs`) opt out with
+The kernel and the userland are formatted with rustfmt, set up by the
+same `rustfmt.toml` in each workspace (120 columns,
+`use_small_heuristics = "Max"`). `scripts/format.sh` applies it to both;
+the generated font tables (`console/font.rs`) opt out with
 `#[rustfmt::skip]`:
 
 ```sh

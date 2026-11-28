@@ -37,10 +37,10 @@ impl History {
                 bytes.extend_from_slice(&chunk[..n]);
             }
             for line in bytes.split(|&b| b == b'\n') {
-                if let Ok(s) = core::str::from_utf8(line) {
-                    if !s.trim().is_empty() {
-                        items.push(String::from(s));
-                    }
+                if let Ok(s) = core::str::from_utf8(line)
+                    && !s.trim().is_empty()
+                {
+                    items.push(String::from(s));
                 }
             }
         }

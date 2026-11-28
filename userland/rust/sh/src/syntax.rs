@@ -665,11 +665,11 @@ impl Parser {
             let Tok::Word(w) = self.peek()? else { break };
             let w = w.clone();
             self.next()?;
-            if words.is_empty() {
-                if let Some(a) = assignment(&w) {
-                    assigns.push(a);
-                    continue;
-                }
+            if words.is_empty()
+                && let Some(a) = assignment(&w)
+            {
+                assigns.push(a);
+                continue;
             }
             words.push(w);
             // `name() { ...; }`

@@ -142,6 +142,21 @@ pub fn poll_key() -> KeyPoll {
     }
 }
 
+/// The next byte of an escape sequence, after its ESC. The rest of a
+/// sequence arrives right behind the ESC (the keyboard driver queues it;
+/// tile writes it in one go), so it's polled for only briefly: None means
+/// nothing followed -- a plain Esc keypress -- or stdin closed.
+pub fn escape_byte() -> Option<u8> {
+    for _ in 0..4 {
+        match poll_key() {
+            KeyPoll::Key(b) => return Some(b),
+            KeyPoll::Closed => return None,
+            KeyPoll::Empty => sched_yield(),
+        }
+    }
+    None
+}
+
 /// Terminal size in (columns, rows), 80x24 if the ioctl fails.
 pub fn window_size() -> (u16, u16) {
     let mut ws = sys::Winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
@@ -209,11 +224,6 @@ pub fn env() -> Vec<(String, String)> {
         p = unsafe { p.add(1) };
     }
     out
-}
-
-/// One environment variable's value.
-pub fn getenv(name: &str) -> Option<String> {
-    env().into_iter().find(|(n, _)| n == name).map(|(_, v)| v)
 }
 
 /// This process's id.

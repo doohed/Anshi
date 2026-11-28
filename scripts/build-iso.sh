@@ -5,7 +5,7 @@
 #   sudo apt-get install -y xorriso
 #
 # This is the single source of truth for how the ISO gets built -- the
-# root GNUmakefile's `iso`/`all` targets just call this script, so there's
+# root GNUmakefile's `all` target just calls this script, so there's
 # one place to change if the layout (Limine files, boot path, ...) does.
 set -euo pipefail
 cd "$(dirname "$0")/.."

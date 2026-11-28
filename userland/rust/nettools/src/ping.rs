@@ -5,7 +5,7 @@
 use alloc::vec::Vec;
 use core::ffi::{c_char, c_int};
 
-use anshi::net::{self, IpAddr};
+use anshi::net;
 use anshi::println;
 
 const DEFAULT_COUNT: u32 = 4;
@@ -103,10 +103,10 @@ pub extern "C" fn ping_main(argc: c_int, argv: *const *const c_char) -> c_int {
     }
     let sent = sent_at.len() as u32;
 
-    report(host, ip, sent, received, min, max, total)
+    report(host, sent, received, min, max, total)
 }
 
-fn report(host: &str, _ip: IpAddr, sent: u32, received: u32, min: u64, max: u64, total: u64) -> c_int {
+fn report(host: &str, sent: u32, received: u32, min: u64, max: u64, total: u64) -> c_int {
     println!("--- {host} ping statistics ---");
     let loss = if sent == 0 { 0 } else { (sent - received) * 100 / sent };
     println!("{sent} packets transmitted, {received} received, {loss}% packet loss");

@@ -156,7 +156,11 @@ unsafe impl GlobalAlloc for Heap {
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         let state = unsafe { &mut *self.0.get() };
-        let raw = if layout.align() <= HEAP_ALIGN { ptr } else { unsafe { *((ptr as usize - 8) as *const usize) as *mut u8 } };
+        let raw = if layout.align() <= HEAP_ALIGN {
+            ptr
+        } else {
+            unsafe { *((ptr as usize - 8) as *const usize) as *mut u8 }
+        };
         unsafe { state.free(raw) };
     }
 }

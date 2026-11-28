@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Applies (or checks) the kernel's code style -- rustfmt, with the
-# settings in kernel/rustfmt.toml -- across the kernel crate. Generated
+# Applies (or checks) the code style -- rustfmt, with the settings in each
+# workspace's rustfmt.toml -- across the kernel and the userland. Generated
 # tables (console/font.rs) opt out with #[rustfmt::skip].
 #
 # Usage:
@@ -10,7 +10,7 @@
 #
 # Requires: rustfmt (rustup component add rustfmt).
 set -euo pipefail
-cd "$(dirname "$0")/../kernel"
+cd "$(dirname "$0")/.."
 
 if ! cargo fmt --version >/dev/null 2>&1; then
     echo "error: rustfmt not found. Install it with:" >&2
@@ -18,14 +18,24 @@ if ! cargo fmt --version >/dev/null 2>&1; then
     exit 1
 fi
 
+workspaces=(kernel userland/rust)
+
 if [ "${1:-}" = "--check" ]; then
-    if ! cargo fmt --check >/dev/null; then
-        cargo fmt --check -- --files-with-diff | sed 's/^/not formatted: /'
+    status=0
+    for ws in "${workspaces[@]}"; do
+        if ! (cd "$ws" && cargo fmt --check >/dev/null); then
+            (cd "$ws" && cargo fmt --check -- --files-with-diff) | sed 's/^/not formatted: /'
+            status=1
+        fi
+    done
+    if [ "$status" -ne 0 ]; then
         echo "Run ./scripts/format.sh to fix." >&2
         exit 1
     fi
-    echo "The kernel is formatted correctly."
+    echo "The code is formatted correctly."
 else
-    cargo fmt
-    echo "Formatted the kernel."
+    for ws in "${workspaces[@]}"; do
+        (cd "$ws" && cargo fmt)
+    done
+    echo "Formatted the kernel and the userland."
 fi

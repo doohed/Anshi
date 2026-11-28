@@ -24,34 +24,19 @@ mod ui;
 use alloc::string::String;
 use core::ffi::{CStr, c_char, c_int};
 
-use anshi::KeyPoll;
 use editor::{Editor, Focus, Special};
-
-/// The rest of an escape sequence arrives right behind its ESC (the
-/// keyboard driver queues it; tile writes it in one go), so it's polled
-/// for briefly: nothing following means a plain Esc keypress.
-fn next_byte() -> Option<u8> {
-    for _ in 0..4 {
-        match anshi::poll_key() {
-            KeyPoll::Key(b) => return Some(b),
-            KeyPoll::Closed => return None,
-            KeyPoll::Empty => anshi::sched_yield(),
-        }
-    }
-    None
-}
 
 /// After an ESC: the special key it starts, or None for a plain Esc.
 /// Sequences this editor doesn't use (Page Up, ...) are swallowed as
 /// Some(None) rather than replayed as keystrokes.
 fn read_escape() -> Option<Option<Special>> {
-    match next_byte() {
+    match anshi::escape_byte() {
         Some(b'[') | Some(b'O') => {}
         _ => return None,
     }
     let mut num = 0u16;
     loop {
-        let k = match next_byte() {
+        let k = match anshi::escape_byte() {
             Some(d @ b'0'..=b'9') => {
                 num = num.saturating_mul(10).saturating_add((d - b'0') as u16);
                 continue;

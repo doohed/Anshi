@@ -156,7 +156,7 @@ pub fn free_user_pages(aspace: &AddrSpace) {
     for pdpt in table(pml4_phys)[..ENTRIES / 2].iter().filter(|e| **e & PAGE_PRESENT != 0).map(|e| e & PAGE_ADDR_MASK) {
         for pd in tables(pdpt) {
             for pt in tables(pd) {
-                tables(pt).for_each(|page| pmm::free_page(page));
+                tables(pt).for_each(pmm::free_page);
                 pmm::free_page(pt);
             }
             pmm::free_page(pd);

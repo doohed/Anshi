@@ -28,7 +28,8 @@ enum Step {
     Spacing,
 }
 
-const STEPS: [Step; 8] = [Step::Style, Step::Lines, Step::Frame, Step::Fill, Step::Ends, Step::Glyphs, Step::System, Step::Spacing];
+const STEPS: [Step; 8] =
+    [Step::Style, Step::Lines, Step::Frame, Step::Fill, Step::Ends, Step::Glyphs, Step::System, Step::Spacing];
 
 /// The question for `step` and its answers (each the draft with that
 /// answer applied), or None when the step doesn't apply to `draft`.
@@ -76,10 +77,7 @@ fn question(step: Step, d: Config) -> Option<(&'static str, Vec<(&'static str, C
         ),
         Step::Glyphs => (
             "Symbols",
-            alloc::vec![
-                ("Glyphs", with(&|c| c.glyphs = true)),
-                ("Plain text", with(&|c| c.glyphs = false)),
-            ],
+            alloc::vec![("Glyphs", with(&|c| c.glyphs = true)), ("Plain text", with(&|c| c.glyphs = false)),],
         ),
         Step::System => (
             "Show the system name?",

@@ -11,19 +11,19 @@ extern crate alloc;
 #[macro_use]
 mod mmio;
 #[macro_use]
-pub mod drivers;
+mod drivers;
 
-pub mod arch;
-pub mod boot;
-pub mod console;
-pub mod exec;
-pub mod fs;
-pub mod mm;
-pub mod net;
-pub mod random;
-pub mod shell;
-pub mod sync;
-pub mod util;
+mod arch;
+mod boot;
+mod console;
+mod exec;
+mod fs;
+mod mm;
+mod net;
+mod random;
+mod shell;
+mod sync;
+mod util;
 
 use arch::x86_64::{self as x86, fpu, gdt, halt_forever, idt, pic};
 use boot::requests;
@@ -218,12 +218,10 @@ pub extern "C" fn kmain() -> ! {
     let root = vfs::root();
     vfs::mkdir(root, "bin");
     let bin = vfs::resolve(root, "/bin").unwrap_or(root);
-    for (i, (name, image)) in exec::blobs::PROGRAMS.iter().enumerate() {
+    for (name, image) in exec::blobs::PROGRAMS {
         vfs::write_bytes(bin, name, image);
-        if i == 3 {
-            vfs::write_file(root, "filetest.txt", b"hello file test\n", false);
-        }
     }
+    vfs::write_file(root, "filetest.txt", b"hello file test\n", false);
     vfs::write_bytes(root, "testtone.wav", exec::blobs::TESTTONE_WAV);
 
     // Boot into /bin/sh. If it ever exits -- `exit`, or a crash -- fall

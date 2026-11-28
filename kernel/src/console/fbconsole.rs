@@ -452,10 +452,6 @@ pub fn cell_size() -> (u32, u32) {
     (c.cell_w, c.cell_h)
 }
 
-pub fn putc(c: u8) {
-    console().putc(c);
-}
-
 pub fn write(s: &[u8]) {
     let c = console();
     s.iter().for_each(|&b| c.putc(b));

@@ -401,7 +401,7 @@ pub fn recv(id: usize, buf: &mut [u8]) -> Option<(i64, Option<Endpoint>)> {
             if k.listening {
                 return None;
             }
-            let Some(p) = k.parts.first() else { return None };
+            let p = k.parts.first()?;
             let t = tcp(s, p);
             let n = if t.can_recv() {
                 t.recv_slice(buf).ok()? as i64

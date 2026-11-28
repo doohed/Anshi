@@ -52,9 +52,7 @@ use syntax::ParseError;
 use term::{Out, color};
 
 fn args(argc: c_int, argv: *const *const c_char) -> Vec<String> {
-    (0..argc.max(0) as usize)
-        .map(|i| unsafe { CStr::from_ptr(*argv.add(i)) }.to_string_lossy().into_owned())
-        .collect()
+    (0..argc.max(0) as usize).map(|i| unsafe { CStr::from_ptr(*argv.add(i)) }.to_string_lossy().into_owned()).collect()
 }
 
 #[unsafe(no_mangle)]
@@ -145,10 +143,15 @@ fn interact(sh: &mut Shell) -> c_int {
     let mut fresh = true;
 
     // The welcome line, cut down to fit a narrow terminal (a tile pane).
-    let hint = if configured { " lists commands, Tab completes" } else { " lists commands, configure styles this prompt" };
+    let hint =
+        if configured { " lists commands, Tab completes" } else { " lists commands, configure styles this prompt" };
     let hint = if term::width() > 16 + 4 + hint.len() { hint } else { " lists commands" };
     let mut out = Out::new();
-    out.sgr(color::RESET).styled(color::DIM, "Anshi shell -- ").styled(color::COMMAND, "help").styled(color::DIM, hint).push("\n");
+    out.sgr(color::RESET)
+        .styled(color::DIM, "Anshi shell -- ")
+        .styled(color::COMMAND, "help")
+        .styled(color::DIM, hint)
+        .push("\n");
     out.flush();
 
     loop {

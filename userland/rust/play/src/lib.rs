@@ -45,8 +45,7 @@ enum Outcome {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn main(argc: c_int, argv: *const *const c_char) -> c_int {
-    let args: alloc::vec::Vec<&CStr> =
-        (1..argc as usize).map(|i| unsafe { CStr::from_ptr(*argv.add(i)) }).collect();
+    let args: alloc::vec::Vec<&CStr> = (1..argc as usize).map(|i| unsafe { CStr::from_ptr(*argv.add(i)) }).collect();
     if args.is_empty() {
         anshi::write_all(1, b"usage: play <file.wav|file.mp3> [more files ...]\n");
         return 1;

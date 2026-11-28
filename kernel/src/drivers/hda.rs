@@ -207,29 +207,10 @@ fn dma_pages(count: u64) -> Option<(*mut u8, u64)> {
 impl Hda {
     // --- Registers ---
 
-    fn rd8(&self, off: u32) -> u8 {
-        self.regs.rd8(off)
-    }
-    fn rd16(&self, off: u32) -> u16 {
-        self.regs.rd16(off)
-    }
-    fn rd32(&self, off: u32) -> u32 {
-        self.regs.rd32(off)
-    }
-    fn wr8(&self, off: u32, v: u8) {
-        self.regs.wr8(off, v)
-    }
-    fn wr16(&self, off: u32, v: u16) {
-        self.regs.wr16(off, v)
-    }
-    fn wr32(&self, off: u32, v: u32) {
-        self.regs.wr32(off, v)
-    }
-
     /// Polls an 8-bit register until (value & mask) == want, up to `ms`.
     fn wait8(&self, off: u32, mask: u8, want: u8, ms: u32) -> bool {
         for waited in 0.. {
-            if self.rd8(off) & mask == want {
+            if self.regs.rd8(off) & mask == want {
                 return true;
             }
             if waited >= ms {
@@ -250,19 +231,19 @@ impl Hda {
         if self.command_timeouts > 0 {
             return 0xFFFF_FFFF;
         }
-        let wp = (self.rd16(CORBWP) as u32 + 1) % self.ring_entries;
+        let wp = (self.regs.rd16(CORBWP) as u32 + 1) % self.ring_entries;
         let slot = unsafe { self.corb.add(wp as usize) };
         unsafe { slot.write_volatile(self.codec << 28 | nid << 20 | verb_and_payload) };
         clflush_range(slot.cast(), 4);
-        self.wr16(CORBWP, wp as u16);
+        self.regs.wr16(CORBWP, wp as u16);
 
         for tries in 0..20000 + 50 {
-            if (self.rd16(RIRBWP) & 0xFF) as u32 % self.ring_entries != self.rirb_read {
+            if (self.regs.rd16(RIRBWP) & 0xFF) as u32 % self.ring_entries != self.rirb_read {
                 self.rirb_read = (self.rirb_read + 1) % self.ring_entries;
                 let entry_ptr = unsafe { self.rirb.add(self.rirb_read as usize) };
                 clflush_range(entry_ptr.cast(), 8);
                 let entry = unsafe { entry_ptr.read_volatile() };
-                self.wr8(RIRBSTS, 0x05); // Response interrupt + overrun flags.
+                self.regs.wr8(RIRBSTS, 0x05); // Response interrupt + overrun flags.
                 if (entry >> 36) & 1 != 0 {
                     continue; // Unsolicited (a jack event) -- not our answer.
                 }
@@ -292,12 +273,12 @@ impl Hda {
     // --- Controller ---
 
     fn reset_controller(&self) -> bool {
-        self.wr32(GCTL, self.rd32(GCTL) & !1);
+        self.regs.wr32(GCTL, self.regs.rd32(GCTL) & !1);
         if !self.wait8(GCTL, 1, 0, 100) {
             return false;
         }
         timer::sleep_ms(1);
-        self.wr32(GCTL, self.rd32(GCTL) | 1);
+        self.regs.wr32(GCTL, self.regs.rd32(GCTL) | 1);
         if !self.wait8(GCTL, 1, 1, 100) {
             return false;
         }
@@ -310,7 +291,7 @@ impl Hda {
         self.corb = page.cast();
         self.rirb = unsafe { page.add(2048).cast() };
 
-        let caps = self.rd8(CORBSIZE) >> 4;
+        let caps = self.regs.rd8(CORBSIZE) >> 4;
         let size_sel: u8 = if caps & 4 != 0 {
             2
         } else if caps & 2 != 0 {
@@ -324,35 +305,35 @@ impl Hda {
             _ => 2,
         };
 
-        self.wr8(CORBCTL, 0);
-        self.wr8(RIRBCTL, 0);
-        self.wr8(CORBSIZE, self.rd8(CORBSIZE) & !3 | size_sel);
-        self.wr8(RIRBSIZE, self.rd8(RIRBSIZE) & !3 | size_sel);
-        self.wr32(CORBLBASE, phys as u32);
-        self.wr32(CORBUBASE, (phys >> 32) as u32);
-        self.wr32(RIRBLBASE, (phys + 2048) as u32);
-        self.wr32(RIRBUBASE, ((phys + 2048) >> 32) as u32);
+        self.regs.wr8(CORBCTL, 0);
+        self.regs.wr8(RIRBCTL, 0);
+        self.regs.wr8(CORBSIZE, self.regs.rd8(CORBSIZE) & !3 | size_sel);
+        self.regs.wr8(RIRBSIZE, self.regs.rd8(RIRBSIZE) & !3 | size_sel);
+        self.regs.wr32(CORBLBASE, phys as u32);
+        self.regs.wr32(CORBUBASE, (phys >> 32) as u32);
+        self.regs.wr32(RIRBLBASE, (phys + 2048) as u32);
+        self.regs.wr32(RIRBUBASE, ((phys + 2048) >> 32) as u32);
 
         // Read-pointer reset handshake. Some controllers (AMD's among them)
         // clear the bit by themselves, so neither wait is fatal.
-        self.wr16(CORBRP, 0x8000);
+        self.regs.wr16(CORBRP, 0x8000);
         for _ in 0..50 {
-            if self.rd16(CORBRP) & 0x8000 != 0 {
+            if self.regs.rd16(CORBRP) & 0x8000 != 0 {
                 break;
             }
             timer::sleep_ms(1);
         }
-        self.wr16(CORBRP, 0);
+        self.regs.wr16(CORBRP, 0);
         for _ in 0..50 {
-            if self.rd16(CORBRP) & 0x8000 == 0 {
+            if self.regs.rd16(CORBRP) & 0x8000 == 0 {
                 break;
             }
             timer::sleep_ms(1);
         }
-        self.wr16(CORBWP, 0);
-        self.wr16(RIRBWP, 0x8000);
-        self.wr16(RINTCNT, 1);
-        self.wr8(RIRBSTS, 0x05);
+        self.regs.wr16(CORBWP, 0);
+        self.regs.wr16(RIRBWP, 0x8000);
+        self.regs.wr16(RINTCNT, 1);
+        self.regs.wr8(RIRBSTS, 0x05);
         self.rirb_read = 0;
 
         // DMA run. The RIRB also gets its response-interrupt enable, as in
@@ -360,8 +341,8 @@ impl Hda {
         // never raised, and some controllers (QEMU's) stop answering after
         // RINTCNT responses. No interrupt reaches the CPU: INTCTL's global
         // enable stays off and PCI INTx is disabled.
-        self.wr8(CORBCTL, 0x02);
-        self.wr8(RIRBCTL, 0x03);
+        self.regs.wr8(CORBCTL, 0x02);
+        self.regs.wr8(RIRBCTL, 0x03);
         true
     }
 
@@ -583,9 +564,9 @@ impl Hda {
             kprintln!("hda: {b}:{s}.{f}: controller reset timed out");
             return false;
         }
-        self.wr32(INTCTL, 0); // Polled.
-        let codecs = self.rd16(STATESTS);
-        self.wr16(STATESTS, codecs);
+        self.regs.wr32(INTCTL, 0); // Polled.
+        let codecs = self.regs.rd16(STATESTS);
+        self.regs.wr16(STATESTS, codecs);
         if codecs == 0 {
             kprintln!("hda: {b}:{s}.{f}: no codecs");
             return false;
@@ -594,7 +575,7 @@ impl Hda {
             return false;
         }
 
-        let gcap = self.rd16(GCAP);
+        let gcap = self.regs.rd16(GCAP);
         let input_streams = ((gcap >> 8) & 0xF) as u32;
         if (gcap >> 12) & 0xF == 0 {
             kprintln!("hda: {b}:{s}.{f}: no output streams");
@@ -615,13 +596,13 @@ impl Hda {
     // --- Playback ---
 
     fn stop_stream(&mut self) {
-        self.wr8(self.stream_base + SD_CTL, self.rd8(self.stream_base + SD_CTL) & !SD_CTL_RUN);
+        self.regs.wr8(self.stream_base + SD_CTL, self.regs.rd8(self.stream_base + SD_CTL) & !SD_CTL_RUN);
         self.wait8(self.stream_base + SD_CTL, SD_CTL_RUN, 0, 20);
         self.running = false;
     }
 
     fn start_stream(&mut self) {
-        self.wr8(self.stream_base + SD_CTL, self.rd8(self.stream_base + SD_CTL) | SD_CTL_RUN);
+        self.regs.wr8(self.stream_base + SD_CTL, self.regs.rd8(self.stream_base + SD_CTL) | SD_CTL_RUN);
         self.running = true;
     }
 
@@ -632,7 +613,7 @@ impl Hda {
         if !self.running {
             return;
         }
-        let lpib = self.rd32(self.stream_base + SD_LPIB) % BUFFER_BYTES;
+        let lpib = self.regs.rd32(self.stream_base + SD_LPIB) % BUFFER_BYTES;
         let delta = (lpib + BUFFER_BYTES - self.last_lpib) % BUFFER_BYTES;
         let mut i = 0;
         while i < delta {
@@ -680,22 +661,22 @@ impl Hda {
         let sb = self.stream_base;
 
         // Stream reset (3.3.35).
-        self.wr8(sb + SD_CTL, SD_CTL_SRST);
+        self.regs.wr8(sb + SD_CTL, SD_CTL_SRST);
         self.wait8(sb + SD_CTL, SD_CTL_SRST, SD_CTL_SRST, 20);
-        self.wr8(sb + SD_CTL, 0);
+        self.regs.wr8(sb + SD_CTL, 0);
         self.wait8(sb + SD_CTL, SD_CTL_SRST, 0, 20);
 
         // PCM, 44.1 or 48 kHz base, x1, /1, 16-bit, 2 channels (3.7.1).
         let fmt: u16 = if rate_hz == 44100 { 0x4000 } else { 0 } | 1 << 4 | 1;
         unsafe { core::ptr::write_bytes(self.buffer, 0, BUFFER_BYTES as usize) };
         clflush_range(self.buffer, BUFFER_BYTES as usize);
-        self.wr32(sb + SD_BDPL, self.bdl_phys as u32);
-        self.wr32(sb + SD_BDPU, (self.bdl_phys >> 32) as u32);
-        self.wr32(sb + SD_CBL, BUFFER_BYTES);
-        self.wr16(sb + SD_LVI, BDL_ENTRIES as u16 - 1);
-        self.wr16(sb + SD_FMT, fmt);
-        self.wr8(sb + SD_CTL + 2, STREAM_TAG << 4);
-        self.wr8(sb + SD_STS, 0x1C); // Clear any stale status.
+        self.regs.wr32(sb + SD_BDPL, self.bdl_phys as u32);
+        self.regs.wr32(sb + SD_BDPU, (self.bdl_phys >> 32) as u32);
+        self.regs.wr32(sb + SD_CBL, BUFFER_BYTES);
+        self.regs.wr16(sb + SD_LVI, BDL_ENTRIES as u16 - 1);
+        self.regs.wr16(sb + SD_FMT, fmt);
+        self.regs.wr8(sb + SD_CTL + 2, STREAM_TAG << 4);
+        self.regs.wr8(sb + SD_STS, 0x1C); // Clear any stale status.
 
         for i in 0..self.dac_count {
             let dac = self.dacs[i] as u32;
@@ -810,8 +791,8 @@ pub fn init() -> bool {
         kprintln!("hda: controller at {}:{}.{} ({:x}:{:x})", pci.bus, pci.slot, pci.func, pci.vendor_id, pci.device_id);
         if !h.try_controller(pci) {
             if !h.regs.0.is_null() {
-                h.wr8(CORBCTL, 0); // Leave it quiet: no ring DMA left running.
-                h.wr8(RIRBCTL, 0);
+                h.regs.wr8(CORBCTL, 0); // Leave it quiet: no ring DMA left running.
+                h.regs.wr8(RIRBCTL, 0);
                 h.regs = Regs(core::ptr::null_mut());
             }
             continue;

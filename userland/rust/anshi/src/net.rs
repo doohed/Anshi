@@ -366,23 +366,6 @@ impl Socket {
         Ok(())
     }
 
-    /// One datagram to `to` (UDP, ping).
-    pub fn send_to(&mut self, data: &[u8], to: &SocketAddr, timeout_ms: u64) -> Result<(), NetError> {
-        let (addr, len) = to.encode();
-        retry(timeout_ms, || unsafe { sys::sendto(self.0, data.as_ptr(), data.len(), addr.as_ptr(), len) }).map(|_| ())
-    }
-
-    /// One datagram, if one has arrived, and who sent it.
-    pub fn try_recv_from(&mut self, buf: &mut [u8]) -> Result<Option<(usize, SocketAddr)>, NetError> {
-        let mut addr = [0u8; 28];
-        let mut len = addr.len() as u32;
-        match unsafe { sys::recvfrom(self.0, buf.as_mut_ptr(), buf.len(), addr.as_mut_ptr(), &mut len) } {
-            sys::EAGAIN => Ok(None),
-            n if n < 0 => Err(NetError::Failed),
-            n => Ok(Some((n as usize, SocketAddr::decode(&addr).ok_or(NetError::Failed)?))),
-        }
-    }
-
     /// A listening socket's next connection, if one has arrived: its
     /// socket and the peer.
     pub fn try_accept(&mut self) -> Result<Option<(Socket, SocketAddr)>, NetError> {
@@ -417,22 +400,6 @@ pub fn tcp_listen(port: u16, backlog: u32) -> Result<Socket, NetError> {
     if sys::listen(s.0, backlog as c_int) < 0 {
         return Err(NetError::Failed);
     }
-    Ok(s)
-}
-
-/// A UDP socket bound to `port` on every interface (0: any free port),
-/// for IPv6 peers if `v6`, else IPv4.
-pub fn udp_bind(port: u16, v6: bool) -> Result<Socket, NetError> {
-    let s = Socket::open(v6, sys::SOCK_DGRAM, 0)?;
-    let any = if v6 { IpAddr::V6(Ipv6::default()) } else { IpAddr::V4(Ipv4::default()) };
-    s.bind(&SocketAddr::new(any, port))?;
-    Ok(s)
-}
-
-/// A UDP socket whose writes go to `to`.
-pub fn udp_connect(to: &SocketAddr) -> Result<Socket, NetError> {
-    let s = Socket::open(to.ip.is_v6(), sys::SOCK_DGRAM, 0)?;
-    s.connect(to, 0)?;
     Ok(s)
 }
 

@@ -39,7 +39,6 @@ const PCI_COMMAND_BUS_MASTER: u16 = 0x0004;
 
 const CAP_COMMON_CFG: u8 = 1;
 const CAP_NOTIFY_CFG: u8 = 2;
-const CAP_ISR_CFG: u8 = 3;
 const CAP_DEVICE_CFG: u8 = 4;
 
 /// Layout mandated by the virtio 1.x spec ("Common configuration
@@ -94,12 +93,9 @@ struct Used {
 }
 
 pub struct VirtioDevice {
-    pub pci: PciDevice,
     common: *mut CommonCfg,
     notify_base: *mut u8,
     notify_off_multiplier: u32,
-    #[allow(dead_code)]
-    isr: *mut u8,
     /// Device-specific configuration (e.g. the block device's capacity).
     pub device_cfg: *mut u8,
 }
@@ -159,11 +155,9 @@ impl VirtioDevice {
     /// device (spec init step 1).
     pub fn new(pci: &PciDevice) -> Option<VirtioDevice> {
         let mut dev = VirtioDevice {
-            pci: *pci,
             common: core::ptr::null_mut(),
             notify_base: core::ptr::null_mut(),
             notify_off_multiplier: 0,
-            isr: core::ptr::null_mut(),
             device_cfg: core::ptr::null_mut(),
         };
         if pci.read16(PCI_STATUS) & PCI_STATUS_CAP_LIST == 0 {
@@ -190,7 +184,6 @@ impl VirtioDevice {
                         dev.notify_base = region;
                         dev.notify_off_multiplier = pci.read32(cap + 16);
                     }
-                    CAP_ISR_CFG => dev.isr = region,
                     CAP_DEVICE_CFG => dev.device_cfg = region,
                     _ => {}
                 }

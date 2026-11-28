@@ -166,7 +166,13 @@ struct FrameInfo {
 
 unsafe extern "C" {
     fn mp3dec_init(dec: *mut Mp3Dec);
-    fn mp3dec_decode_frame(dec: *mut Mp3Dec, mp3: *const u8, mp3_bytes: c_int, pcm: *mut i16, info: *mut FrameInfo) -> c_int;
+    fn mp3dec_decode_frame(
+        dec: *mut Mp3Dec,
+        mp3: *const u8,
+        mp3_bytes: c_int,
+        pcm: *mut i16,
+        info: *mut FrameInfo,
+    ) -> c_int;
 }
 
 /// MP3 input is streamed through a fixed buffer -- a whole song won't

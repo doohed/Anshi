@@ -11,7 +11,7 @@
 #   tile/    the terminal multiplexer (a VT per pane), also a staticlib.
 #   selftest/ the self-test payloads (hello, forktest, ...), one staticlib
 #            linked once per test.
-#   nettools/ ping and fetch, one staticlib linked once per tool.
+#   nettools/ ping, fetch, curl and serve, one staticlib linked once per tool.
 #   netui/   net, the network settings screen, also a staticlib.
 #
 # Programs are `staticlib`s, not Rust binaries: scripts/build-userland.sh

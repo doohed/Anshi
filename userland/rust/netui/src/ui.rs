@@ -49,7 +49,7 @@ fn state_text(i: &NetInfo) -> String {
 
 fn bytes(n: u64) -> String {
     match n {
-        n if n >= 1 << 20 => format!("{}.{} MB", n >> 20, (n & ((1 << 20) - 1)) * 10 >> 20),
+        n if n >= 1 << 20 => format!("{}.{} MB", n >> 20, ((n & ((1 << 20) - 1)) * 10) >> 20),
         n if n >= 1 << 10 => format!("{} KB", n >> 10),
         n => format!("{n} B"),
     }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds every ring-3 program -- all Rust, in one Cargo workspace,
 # userland/rust/ (see docs/rust.md): the interactive programs (sh, play,
-# scarf, tile) and the small self-test payloads (hello, crash,
+# scarf, tile, net), the network tools (ping, fetch, curl, serve) and the
+# small self-test payloads (hello, crash,
 # malloctest, ...) that prove the ring-3 pipeline end to end. Drops their
 # built ELF binaries where kernel/src/exec/blobs.rs expects to find them
 # (include_bytes!) so they get embedded directly into the kernel image --

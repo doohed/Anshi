@@ -179,7 +179,7 @@ it in `/bin`.
   directories (`read_dir`, `chdir`/`getcwd`, `mkdir`), the file
   operations (`unlink`, `rename`, `copy`, `sync`), processes and pipes
   (`fork`, `exec`/`exec_env`, `waitpid`, `pipe`, `dup`/`dup2`,
-  `use_as_stdio`, `isatty`), the environment (`env`, `getenv`), the window size,
+  `use_as_stdio`, `isatty`), the environment (`env`), the window size,
   the clock, keys (`read_key`, `poll_key`) and audio (`Audio`).
 - **Pipe-aware I/O.** Inside a tile pane or a pipeline, stdin and stdout
   are pipes, which never block. `read_key()`, `read_wait()`,

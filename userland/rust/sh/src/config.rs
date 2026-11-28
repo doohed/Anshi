@@ -134,7 +134,8 @@ impl Config {
             yn(self.show_system),
             yn(self.sparse),
         );
-        let ok = CString::new(FILE).ok().and_then(|p| File::create(&p)).is_some_and(|mut f| f.write_all(text.as_bytes()));
+        let ok =
+            CString::new(FILE).ok().and_then(|p| File::create(&p)).is_some_and(|mut f| f.write_all(text.as_bytes()));
         anshi::sync();
         ok
     }

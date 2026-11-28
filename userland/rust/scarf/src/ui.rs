@@ -209,8 +209,7 @@ fn draw_editor(buf: &mut Buffer, lay: &Layout, ed: &Editor, accent: Color) {
         let number_style = if focused && n == ed.cy { fg(Color::White).add_modifier(Modifier::BOLD) } else { fg(GREY) };
         buf.set_stringn(area.x, y, number, lay.gutter as usize, number_style);
 
-        let visible: String =
-            line.iter().skip(ed.coloff).take(lay.text_cols as usize).map(|&b| shown(b)).collect();
+        let visible: String = line.iter().skip(ed.coloff).take(lay.text_cols as usize).map(|&b| shown(b)).collect();
         buf.set_string(text_x, y, visible, Style::new());
 
         // The cursor is a cell in the accent color -- including one past

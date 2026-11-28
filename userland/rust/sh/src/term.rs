@@ -11,8 +11,6 @@
 use alloc::string::String;
 use core::fmt::Write;
 
-use anshi::KeyPoll;
-
 pub enum Key {
     Char(u8),
     Enter,
@@ -49,29 +47,14 @@ pub fn read_key() -> Key {
     }
 }
 
-/// The rest of an escape sequence's bytes arrive right behind the ESC
-/// (the keyboard driver queues them; tile writes them in one go), so
-/// they're polled for without waiting long: if nothing follows, it was
-/// a bare Esc keypress.
-fn next_byte() -> Option<u8> {
-    for _ in 0..4 {
-        match anshi::poll_key() {
-            KeyPoll::Key(b) => return Some(b),
-            KeyPoll::Closed => return None,
-            KeyPoll::Empty => anshi::sched_yield(),
-        }
-    }
-    None
-}
-
 fn escape() -> Key {
-    match next_byte() {
+    match anshi::escape_byte() {
         Some(b'[') | Some(b'O') => {}
         _ => return Key::Esc,
     }
     let mut num: u16 = 0;
     loop {
-        match next_byte() {
+        match anshi::escape_byte() {
             Some(d @ b'0'..=b'9') => num = num.saturating_mul(10).saturating_add((d - b'0') as u16),
             Some(b';') => {}
             Some(b'A') => return Key::Up,

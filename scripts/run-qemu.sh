@@ -7,9 +7,10 @@
 #          no virtio devices at all, a plain VGA card whose UEFI GOP
 #          framebuffer is the only display, 4 GiB of RAM, 6 CPUs, a USB
 #          keyboard on an xHCI controller, Intel HD Audio, an Intel
-#          e1000 network card, and a CPU with RDRAND/RDSEED. Only what Anshi has a real-hardware
-#          driver for works here, so there's no disk yet. Must be the first argument; the rest still go to
-#          QEMU.
+#          e1000 network card, and a CPU with RDRAND/RDSEED. Only what
+#          Anshi has a real-hardware driver for works here, so there's no
+#          persistent disk yet. Must be the first argument; the rest still
+#          go to QEMU.
 #
 # Requires: qemu-system-x86_64, OVMF firmware.
 #   sudo apt-get install -y qemu-system-x86 ovmf

@@ -28,6 +28,3 @@ format-check:
 clean:
 	$(MAKE) -C kernel clean
 	rm -rf iso_root Anshi.iso
-
-.PHONY: distclean
-distclean: clean

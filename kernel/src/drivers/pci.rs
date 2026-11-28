@@ -18,7 +18,6 @@ pub struct PciDevice {
     pub func: u8,
     pub vendor_id: u16,
     pub device_id: u16,
-    pub revision: u8,
     pub prog_if: u8,
     pub subclass: u8,
     pub class_code: u8,
@@ -34,7 +33,6 @@ impl PciDevice {
         func: 0,
         vendor_id: 0,
         device_id: 0,
-        revision: 0,
         prog_if: 0,
         subclass: 0,
         class_code: 0,
@@ -56,9 +54,6 @@ impl PciDevice {
     }
     pub fn write16(&self, offset: u8, value: u16) {
         write16(self.bus, self.slot, self.func, offset, value)
-    }
-    pub fn write32(&self, offset: u8, value: u32) {
-        write32(self.bus, self.slot, self.func, offset, value)
     }
 }
 
@@ -88,11 +83,6 @@ pub fn read16(bus: u8, slot: u8, func: u8, offset: u8) -> u16 {
 
 pub fn read8(bus: u8, slot: u8, func: u8, offset: u8) -> u8 {
     (read32(bus, slot, func, offset) >> ((offset & 3) * 8)) as u8
-}
-
-pub fn write32(bus: u8, slot: u8, func: u8, offset: u8, value: u32) {
-    outl(CONFIG_ADDRESS, address(bus, slot, func, offset));
-    outl(CONFIG_DATA, value);
 }
 
 pub fn write16(bus: u8, slot: u8, func: u8, offset: u8, value: u16) {
@@ -145,7 +135,6 @@ fn probe_function(bus: u8, slot: u8, func: u8) {
         func,
         vendor_id,
         device_id: read16(bus, slot, func, 0x02),
-        revision: read8(bus, slot, func, 0x08),
         prog_if: read8(bus, slot, func, 0x09),
         subclass: read8(bus, slot, func, 0x0A),
         class_code: read8(bus, slot, func, 0x0B),

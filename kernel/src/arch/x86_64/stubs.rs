@@ -7,6 +7,7 @@
 
 use core::arch::global_asm;
 
+use super::gdt::{SEL_UCODE, SEL_UDATA};
 use super::idt::{irq_handler, isr_handler};
 use super::usermode::KERNEL_RESUME_STATUS;
 use crate::exec::syscall::syscall_dispatch;
@@ -159,10 +160,10 @@ global_asm!(
         mov %rsp, 48(%rdx) // points at our own return address right now
 
         // iretq pops rip, cs, rflags, rsp, ss -- pushed in reverse.
-        pushq $0x23         // user data selector
+        pushq ${udata}
         pushq %rsi          // user_rsp
         pushq $0x202        // rflags: reserved bit 1, IF=1
-        pushq $0x1B         // user code selector
+        pushq ${ucode}
         pushq %rdi          // entry
         iretq
 
@@ -204,5 +205,7 @@ global_asm!(
         jmp anshi_return_from_interrupt
     "#,
     status = sym KERNEL_RESUME_STATUS,
+    ucode = const SEL_UCODE,
+    udata = const SEL_UDATA,
     options(att_syntax),
 );

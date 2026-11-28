@@ -9,8 +9,8 @@
 
 use core::ffi::c_int;
 
-use anshi::sys::{self, Termios};
 use anshi::println;
+use anshi::sys::{self, Termios};
 
 use crate::Argv;
 

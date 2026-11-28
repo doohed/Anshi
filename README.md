@@ -2,10 +2,12 @@
 
 A hobby x86_64 operating system, booted via UEFI through
 [Limine](https://github.com/limine-bootloader/limine), with a from-scratch
-kernel that talks to hardware exclusively through **virtio** devices (QEMU
-is the target platform). Kernel and userland are both written in Rust. This is a rewrite of an earlier 2024 legacy-BIOS/
-32-bit prototype — that version is still in git history, but the tree now
-targets UEFI + long mode only.
+kernel. QEMU's **virtio** devices are the main target; drivers for common
+PC hardware (xHCI, NVMe, AHCI, HD Audio, Intel and Realtek Ethernet) are
+working toward booting on a real machine ([docs/real-hardware.md](docs/real-hardware.md)).
+Kernel and userland are both written in Rust. This is a rewrite of an
+earlier 2024 legacy-BIOS/32-bit prototype — that version is still in git
+history, but the tree now targets UEFI + long mode only.
 
 ## Documentation
 
@@ -72,7 +74,7 @@ Anshi/
 │   ├── build-userland.sh    # builds the ring-3 programs (Rust), embeds them in the kernel
 │   ├── run-qemu.sh          # boots an already-built Anshi.iso in QEMU
 │   ├── docker-shell.sh      # builds the container and drops into it
-│   ├── format.sh            # rustfmt over the kernel (apply or --check)
+│   ├── format.sh            # rustfmt over kernel + userland (apply or --check)
 │   ├── gen-test-tone.py     # synthesizes the testtone.wav fixture for play
 │   ├── gen-font.py          # generates the console font (font.rs) from Spleen
 │   └── disk-put.py          # writes host files straight onto Anshi-disk.img
@@ -85,6 +87,8 @@ Anshi/
 │       ├── play/              # the WAV/MP3 player (docs/play.md)
 │       ├── scarf/             # the text editor (docs/scarf.md)
 │       ├── tile/              # the terminal multiplexer (docs/tile.md)
+│       ├── nettools/          # ping, fetch, curl, serve (docs/net.md)
+│       ├── netui/             # net, the network settings screen
 │       └── selftest/          # hello, crash, and the other self-test payloads
 └── kernel/                 # one Rust crate (docs/rust.md#the-kernel)
     ├── Cargo.toml           # a staticlib for x86_64-unknown-none
@@ -122,7 +126,8 @@ Anshi/
         │   ├── block.rs nvme.rs ahci.rs # disks, read-only unless unlocked
         │   ├── partition.rs disktest.rs # lsblk's partition report; disktest
         │   ├── usb/                     # xHCI, HID keyboards, mass storage
-        │   └── virtio/                  # transport, gpu, input, blk, snd
+        │   ├── nic/                     # e1000/e1000e, RTL8111/8168/8125
+        │   └── virtio/                  # transport, gpu, input, blk, snd, net, rng
         ├── console/
         │   ├── fbconsole.rs             # bitmap-font console + ANSI/CSI parser
         │   ├── splash.rs                # boot splash
@@ -131,6 +136,8 @@ Anshi/
         ├── fs/
         │   ├── vfs.rs                   # in-memory directory/file tree
         │   └── blkfs.rs                 # whole-tree persistence over virtio-blk
+        ├── net/                         # the IP stack (smoltcp) and sockets (docs/net.md)
+        ├── random.rs                    # the kernel's random number generator
         ├── shell.rs                     # kernel-resident fallback shell (docs/shell.md)
         └── util/crc32.rs                # the CRC GPT checks
 ```
