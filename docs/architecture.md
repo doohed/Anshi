@@ -81,6 +81,16 @@ How Anshi is put together, subsystem by subsystem.
   `dmesg` either, so a flood can't push the rest out of the buffer; the
   next line it lets through is preceded by `suppressed 15 messages`.
   AHCI's command errors are rate-limited this way.
+
+  `kdebug!` is for verbose driver tracing that stays in the code. It
+  logs at the `debug` level, below `info`, and only in a kernel built
+  with the `debug-log` Cargo feature (`KERNEL_FEATURES=debug-log
+  ./scripts/build-iso.sh`). Without it, each `kdebug!` is an `if` on a
+  constant false that the optimizer removes, format string and all: a
+  kernel with `kdebug!` calls has the same code and data as one without.
+  The arguments are still type-checked, so tracing can't stop compiling
+  unnoticed. `loglevel=info` hides debug lines in a `debug-log` build;
+  they're still kept for `dmesg`.
 - **Timer:** `drivers/timer.rs` ticks at 100 Hz from the Local APIC timer
   (xAPIC or x2APIC), calibrated against the ACPI PM timer that
   `drivers/acpi.rs` finds in the FADT. The PIT through the 8259 is only

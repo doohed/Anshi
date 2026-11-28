@@ -107,6 +107,19 @@ root-owned. On Docker Desktop for Mac that's invisible — the VirtioFS
 mount maps ownership back to you — but on a Linux host you'll want to
 `chown` build output afterwards or run the container with `--user`.
 
+## Debug logging
+
+Driver tracing written with `kdebug!` is compiled in only with the
+kernel's `debug-log` Cargo feature, and costs nothing otherwise (see
+[architecture.md](architecture.md)). `KERNEL_FEATURES` passes features
+through to the kernel build:
+
+```sh
+KERNEL_FEATURES=debug-log ./scripts/build-iso.sh
+```
+
+The next plain `./scripts/build-iso.sh` builds it without again.
+
 ## Code style
 
 The kernel and the userland are formatted with rustfmt, set up by the

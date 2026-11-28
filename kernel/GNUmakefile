@@ -23,6 +23,10 @@ override LDFLAGS := \
 
 RUST_LIB := target/x86_64-unknown-none/release/libkernel.a
 
+# Cargo features to build the kernel with, from the environment:
+# KERNEL_FEATURES=debug-log compiles kdebug! tracing in (Cargo.toml).
+KERNEL_FEATURES ?=
+
 .PHONY: all
 all: bin/$(OUTPUT)
 
@@ -30,11 +34,11 @@ bin/$(OUTPUT): GNUmakefile linker.ld $(RUST_LIB)
 	mkdir -p "$(dir $@)"
 	$(LD) $(LDFLAGS) $(RUST_LIB) -o $@
 
-# Cargo tracks its own dependencies -- the sources, and the userland
-# binaries src/exec/blobs.rs embeds -- so it's simply asked every time;
-# it finishes at once when nothing changed.
+# Cargo tracks its own dependencies -- the sources, the userland binaries
+# src/exec/blobs.rs embeds, and the features -- so it's simply asked
+# every time; it finishes at once when nothing changed.
 $(RUST_LIB): FORCE
-	cargo build --release --quiet
+	cargo build --release --quiet $(if $(KERNEL_FEATURES),--features "$(KERNEL_FEATURES)")
 
 .PHONY: FORCE
 FORCE:

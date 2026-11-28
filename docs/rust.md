@@ -89,8 +89,8 @@ the kernel command line says `allow-disk-writes`.
 **Logging.** `kprint!`/`kprintln!` (and `kerr!`/`kwarn!`/`kinfo!`, which
 add a timestamp, a level and the calling module's subsystem, and print
 only down to the level set by `loglevel=` or `loglevel`; their `_once`
-and `_ratelimited` forms hold back repeats -- see
-[architecture.md](architecture.md)) go
+and `_ratelimited` forms hold back repeats, and `kdebug!` exists only
+with the `debug-log` feature -- see [architecture.md](architecture.md)) go
 to COM1 and, once it's up, the framebuffer console, and are kept in a
 64 KiB buffer for `dmesg`.
 `cprint!`/`cprintln!` print the same way without being kept, for

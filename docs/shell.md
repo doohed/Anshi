@@ -18,7 +18,7 @@ verb-first pattern for `delete`/`copy`/`move`:
 |---|---|
 | `help` | list commands |
 | `dmesg` | the kernel log kept since boot (the newest 64 KiB) |
-| `loglevel [error\|warn\|info]` | which leveled log lines print; no level shows the current one. Errors always print, and hidden lines are still kept for `dmesg` |
+| `loglevel [error\|warn\|info\|debug]` | which leveled log lines print; no level shows the current one. Errors always print, and hidden lines are still kept for `dmesg` |
 | `echo <text>` | print text back |
 | `clear` | clear the screen |
 | `uname` | kernel/arch info |

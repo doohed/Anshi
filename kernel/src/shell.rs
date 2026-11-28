@@ -35,7 +35,7 @@ type Builtin = fn(&str);
 const BUILTINS: [(&str, &str, Builtin); 27] = [
     ("help", "list commands", cmd_help),
     ("dmesg", "print the kernel log kept since boot (the newest 64 KiB)", cmd_dmesg),
-    ("loglevel", "loglevel [error|warn|info] -- which log lines print (no level: show it)", cmd_loglevel),
+    ("loglevel", "loglevel [error|warn|info|debug] -- which log lines print (no level: show it)", cmd_loglevel),
     ("echo", "echo <text> -- print text back", |args| cprintln!("{args}")),
     ("clear", "clear the screen", |_| fbconsole::clear()),
     ("uname", "print kernel/arch info", |_| cprintln!("Anshi x86_64 (UEFI)")),
@@ -126,7 +126,7 @@ fn cmd_dmesg(_: &str) {
 fn cmd_loglevel(args: &str) {
     if !args.is_empty() {
         let Some(level) = serial::Level::parse(args) else {
-            cprintln!("usage: loglevel [error|warn|info]");
+            cprintln!("usage: loglevel [error|warn|info|debug]");
             return;
         };
         serial::set_level(level);

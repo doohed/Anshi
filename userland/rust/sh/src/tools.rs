@@ -66,7 +66,7 @@ fn out(s: &str) {
 /// or the newest part of it. `-n` sets which leveled lines print from now
 /// on: a name, or Linux's console level number.
 fn dmesg(args: &[&str]) -> i32 {
-    const USAGE: &str = "dmesg [-n error|warn|info]";
+    const USAGE: &str = "dmesg [-n error|warn|info|debug]";
     match args {
         [] => {}
         ["-n", level] => {
@@ -74,6 +74,7 @@ fn dmesg(args: &[&str]) -> i32 {
                 "error" | "err" => 4,
                 "warn" | "warning" => 5,
                 "info" => 7,
+                "debug" => 8,
                 n => match n.parse() {
                     Ok(n @ 1..=8) => n,
                     _ => return usage(USAGE),

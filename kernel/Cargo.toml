@@ -12,6 +12,11 @@ autobins = false
 crate-type = ["staticlib"]
 path = "src/main.rs"
 
+[features]
+# Compiles kdebug! lines in (drivers/serial.rs): verbose tracing that
+# costs nothing when off. KERNEL_FEATURES=debug-log ./scripts/build-iso.sh
+debug-log = []
+
 [profile.dev]
 panic = "abort"
 

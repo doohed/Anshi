@@ -3,7 +3,8 @@
 //! it's up, the framebuffer console (console/fbconsole.rs), and are kept
 //! in a 64 KiB buffer for `dmesg`; and kerr!/kwarn!/kinfo!, the same with
 //! a timestamp, a level and the subsystem, filtered by `loglevel`, with
-//! _once and _ratelimited forms for messages that could repeat endlessly.
+//! _once and _ratelimited forms for messages that could repeat endlessly;
+//! and kdebug!, compiled in only with the `debug-log` feature.
 
 // The leveled macros are an API: most have no caller yet.
 #![allow(unused_macros)]
@@ -252,6 +253,8 @@ pub enum Level {
     Error,
     Warn,
     Info,
+    /// kdebug!'s, which only exist in a `debug-log` build.
+    Debug,
 }
 
 impl Level {
@@ -260,6 +263,7 @@ impl Level {
             "error" | "err" => Some(Level::Error),
             "warn" | "warning" => Some(Level::Warn),
             "info" => Some(Level::Info),
+            "debug" => Some(Level::Debug),
             _ => None,
         }
     }
@@ -269,6 +273,7 @@ impl Level {
             Level::Error => "error",
             Level::Warn => "warn",
             Level::Info => "info",
+            Level::Debug => "debug",
         }
     }
 
@@ -279,24 +284,27 @@ impl Level {
             Level::Error => "\x1b[1;31merror:\x1b[0m",
             Level::Warn => "\x1b[1;33mwarning:\x1b[0m",
             Level::Info => "\x1b[36minfo:\x1b[0m",
+            Level::Debug => "\x1b[2mdebug:\x1b[0m",
         }
     }
 
-    /// Linux's number for it (KERN_ERR, KERN_WARNING, KERN_INFO), which
-    /// syslog(2)'s console level is counted in.
+    /// Linux's number for it (KERN_ERR, KERN_WARNING, KERN_INFO,
+    /// KERN_DEBUG), which syslog(2)'s console level is counted in.
     fn priority(self) -> u64 {
         match self {
             Level::Error => 3,
             Level::Warn => 4,
             Level::Info => 6,
+            Level::Debug => 7,
         }
     }
 }
 
 /// The least important level that still prints. Lines below it are kept
 /// for `dmesg` but not shown. Error is as high as it goes, so errors
-/// always print.
-static SHOWN: Global<Level> = Global::new(Level::Info);
+/// always print. Everything prints by default -- debug lines too, in a
+/// build that has them.
+static SHOWN: Global<Level> = Global::new(Level::Debug);
 
 pub fn level() -> Level {
     unsafe { *SHOWN.get() }
@@ -307,22 +315,24 @@ pub fn set_level(level: Level) {
 }
 
 /// Takes the level from the kernel command line's `loglevel=` (error,
-/// warn or info), if it has one -- first thing at boot, before anything
+/// warn, info or debug), if it has one -- first thing at boot, before anything
 /// is logged at a level.
 pub fn init_level() {
     let Some(name) = requests::option_value("loglevel") else { return };
     match Level::parse(name) {
         Some(level) => set_level(level),
-        None => {
-            log_line(Level::Warn, module_path!(), format_args!("loglevel={name}: not a level (error, warn or info)"))
-        }
+        None => log_line(
+            Level::Warn,
+            module_path!(),
+            format_args!("loglevel={name}: not a level (error, warn, info or debug)"),
+        ),
     }
 }
 
 /// syslog(2)'s CONSOLE_LEVEL, in Linux's numbering: lines whose priority
 /// is below `n` print. Below 4 still shows errors.
 pub fn set_console_level(n: u64) {
-    let level = [Level::Info, Level::Warn].into_iter().find(|l| l.priority() < n).unwrap_or(Level::Error);
+    let level = [Level::Debug, Level::Info, Level::Warn].into_iter().find(|l| l.priority() < n).unwrap_or(Level::Error);
     set_level(level);
 }
 
@@ -455,6 +465,12 @@ pub fn log_ratelimited(limit: &RateLimit, level: Level, module: &str, args: fmt:
 // only the first time their call site runs, and the _ratelimited forms
 // at most RATELIMIT_BURST times every RATELIMIT_INTERVAL_MS, then say
 // how many they dropped. Each call site keeps its own state.
+//
+// kdebug! is for verbose tracing that stays in the code. It only logs in
+// a build with the `debug-log` feature; otherwise its `if` is constant
+// false and the optimizer removes it, format string and all. Its
+// arguments are still type-checked either way, so tracing doesn't rot
+// in the builds that leave it out.
 
 macro_rules! klog {
     ($level:ident, $($arg:tt)*) => {
@@ -486,6 +502,13 @@ macro_rules! klog_ratelimited {
 macro_rules! kerr { ($($arg:tt)*) => { klog!(Error, $($arg)*) }; }
 macro_rules! kwarn { ($($arg:tt)*) => { klog!(Warn, $($arg)*) }; }
 macro_rules! kinfo { ($($arg:tt)*) => { klog!(Info, $($arg)*) }; }
+macro_rules! kdebug {
+    ($($arg:tt)*) => {
+        if cfg!(feature = "debug-log") {
+            klog!(Debug, $($arg)*);
+        }
+    };
+}
 
 macro_rules! kerr_once { ($($arg:tt)*) => { klog_once!(Error, $($arg)*) }; }
 macro_rules! kwarn_once { ($($arg:tt)*) => { klog_once!(Warn, $($arg)*) }; }

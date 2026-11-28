@@ -2,6 +2,9 @@
 # Builds the userland, the kernel and the bootloader (bootloader/, see
 # docs/bootloader.md), and assembles a UEFI-only Anshi.iso.
 #
+#   ./scripts/build-iso.sh
+#   KERNEL_FEATURES=debug-log ./scripts/build-iso.sh   # with kdebug! tracing
+#
 # Requires: cargo with the x86_64-unknown-uefi target, ld (kernel link),
 # mtools (the FAT boot image) and xorriso (ISO assembly).
 #   sudo apt-get install -y xorriso mtools

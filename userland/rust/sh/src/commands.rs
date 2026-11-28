@@ -94,7 +94,7 @@ pub const BUILTINS: &[Builtin] = &[
     b("history", "history", "list past commands", Group::Shell),
     b("configure", "configure", "choose how the prompt looks", Group::Shell),
     b("help", "help", "show this help", Group::Shell),
-    b("dmesg", "dmesg [-n error|warn|info]", "print the kernel log (-n: which lines print)", Group::Shell),
+    b("dmesg", "dmesg [-n error|warn|info|debug]", "print the kernel log (-n: which lines print)", Group::Shell),
 ];
 
 pub fn is_builtin(name: &str) -> bool {
