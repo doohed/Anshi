@@ -51,7 +51,7 @@ x87/SSE registers that belong to userland -- and `.cargo/config.toml`
 adds static relocations, since the kernel is linked at one address.
 
 **Boot.** The bootloader finds the kernel's requests (`boot/requests.rs`) by
-scanning the `.limine_requests` section, so they're `#[used]` statics
+scanning the `.boot_requests` section, so they're `#[used]` statics
 placed there with `#[link_section]`, bracketed by the start and end
 markers. `kmain` is the ELF entry point, the one `#[unsafe(no_mangle)]`
 function. A panic prints its message to the log and halts.

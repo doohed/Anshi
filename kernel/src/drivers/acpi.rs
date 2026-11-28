@@ -101,7 +101,7 @@ pub fn init() -> bool {
         kprintln!("acpi: no RSDP from the bootloader");
         return false;
     };
-    let rsdp_phys = rsdp.address as u64; // Physical, from base revision 3 on.
+    let rsdp_phys = rsdp.address as u64;
     let rsdp = unsafe { (vmm::map_mmio(rsdp_phys, size_of::<Rsdp>() as u64) as *const Rsdp).read_unaligned() };
     if &rsdp.signature != b"RSD PTR " {
         kprintln!("acpi: bad RSDP signature");

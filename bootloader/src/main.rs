@@ -1,7 +1,6 @@
 //! Anshi's bootloader: a UEFI application that loads the kernel from the
-//! volume it was itself loaded from, and starts it the way the Limine
-//! boot protocol does -- for the requests the kernel makes (see
-//! protocol.rs). See docs/bootloader.md.
+//! volume it was itself loaded from, answers the kernel's boot protocol
+//! requests (protocol.rs) and starts it. See docs/bootloader.md.
 //!
 //! In order: read /boot/boot.conf and the kernel, load the kernel's
 //! segments, gather the framebuffer and ACPI pointer, build page tables,

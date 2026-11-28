@@ -52,7 +52,7 @@ fn display() -> &'static mut Display {
     unsafe { DISPLAY.get() }
 }
 
-const LIMINE_FRAMEBUFFER_RGB: u8 = 1;
+const FRAMEBUFFER_RGB: u8 = 1;
 
 fn gop_init() -> bool {
     let Some(fb) = requests::framebuffer().filter(|r| r.framebuffer_count > 0).map(|r| unsafe { &**r.framebuffers })
@@ -65,7 +65,7 @@ fn gop_init() -> bool {
     // framebuffers are in practice; anything else would need converting on
     // every flush, so it's refused instead.
     if fb.bpp != 32
-        || fb.memory_model != LIMINE_FRAMEBUFFER_RGB
+        || fb.memory_model != FRAMEBUFFER_RGB
         || fb.red_mask_shift != 16
         || fb.green_mask_shift != 8
         || fb.blue_mask_shift != 0

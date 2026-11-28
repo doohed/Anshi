@@ -18,8 +18,8 @@ driver:
 
 | Need | Today | On the real PC |
 |---|---|---|
-| Bootloader | Anshi's own (`bootloader/`, [bootloader.md](bootloader.md)) | Every boot so far was through Limine, which it replaced -- **works in QEMU, untested on the PC** |
-| Screen | virtio-gpu, or the GOP framebuffer (`drivers/display.rs`) | **Done:** the RX 5600 XT's GOP framebuffer, handed over by Limine |
+| Bootloader | Anshi's own (`bootloader/`, [bootloader.md](bootloader.md)) | **Works in QEMU, untested on the PC** |
+| Screen | virtio-gpu, or the GOP framebuffer (`drivers/display.rs`) | **Done:** the RX 5600 XT's GOP framebuffer, handed over by the bootloader |
 | Keyboard | virtio-input, USB (`drivers/usb/`), or COM1 | **Done:** USB via xHCI (the board has no PS/2 port) |
 | Disk | virtio-blk; NVMe, SATA and USB storage read-only (`drivers/block.rs`) | Installed onto a whole dedicated drive -- drivers **work in QEMU, untested on the PC**; installer next |
 | Audio | virtio-sound, or HD Audio (`drivers/hda.rs`) | The board's HD Audio analog outputs -- **works in QEMU, untested on the PC**; the GPU's HDMI/DP audio needs a GPU driver |
@@ -130,10 +130,10 @@ The goal: boot on the PC and see the kernel log and the shell on screen.
   yet should still boot to the shell (useful for watching boot logs).
 
 **1b. Fall back to the GOP framebuffer.** When there's no virtio-gpu,
-build the `struct framebuffer` from Limine's `framebuffer_request`
+build the `struct framebuffer` from the bootloader's `framebuffer_request`
 (already requested in `boot/requests.c`):
 
-- Limine maps the framebuffer into the HHDM, so `address` is directly
+- The bootloader maps the framebuffer into the HHDM, so `address` is directly
   usable. Check `bpp == 32` and the red/green/blue mask shifts (16/8/0
   is the BGRX layout fbconsole already writes); refuse anything else.
 - Draw into a **shadow buffer in RAM** and have `flush` copy it to the

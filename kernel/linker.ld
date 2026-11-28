@@ -9,7 +9,7 @@ ENTRY(kmain)
 /* process. */
 PHDRS
 {
-    limine_requests PT_LOAD;
+    boot_requests PT_LOAD;
     text PT_LOAD;
     rodata PT_LOAD;
     data PT_LOAD;
@@ -18,16 +18,16 @@ PHDRS
 SECTIONS
 {
     /* We want to be placed in the topmost 2GiB of the address space, as */
-    /* mandated by the Limine boot protocol. */
+    /* the boot protocol requires. */
     . = 0xffffffff80000000;
 
     /* Contains the boot protocol requests, kept together and in their own */
     /* PHDR so the bootloader can find them before handing off control. */
-    .limine_requests : {
-        KEEP(*(.limine_requests_start))
-        KEEP(*(.limine_requests))
-        KEEP(*(.limine_requests_end))
-    } :limine_requests
+    .boot_requests : {
+        KEEP(*(.boot_requests_start))
+        KEEP(*(.boot_requests))
+        KEEP(*(.boot_requests_end))
+    } :boot_requests
 
     . = ALIGN(CONSTANT(MAXPAGESIZE));
 

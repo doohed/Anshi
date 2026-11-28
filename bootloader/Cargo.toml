@@ -1,7 +1,7 @@
 # Anshi's own UEFI bootloader -- see docs/bootloader.md. A UEFI
 # application (BOOTX64.EFI) for x86_64-unknown-uefi (.cargo/config.toml)
-# that loads the kernel with the subset of the Limine boot protocol the
-# kernel uses. No dependencies: the few UEFI interfaces it needs are
+# that loads the kernel and answers its boot protocol requests. No
+# dependencies: the few UEFI interfaces it needs are
 # declared in src/efi.rs.
 [package]
 name = "bootloader"

@@ -1,10 +1,10 @@
 //! Everything the kernel asks of the bootloader (bootloader/), gathered in
-//! one place. The requests are the Limine boot protocol's -- see
-//! PROTOCOL.md upstream at limine-bootloader/limine-protocol for what each
-//! means; the structs are the protocol's own layouts.
+//! one place: the boot protocol, described in docs/bootloader.md. The
+//! structs here are its layouts, and bootloader/src/protocol.rs declares
+//! the same ones.
 //!
 //! Every request (and the base revision marker) lives in the
-//! `.limine_requests` section, bracketed by the start/end markers, kept
+//! `.boot_requests` section, bracketed by the start/end markers, kept
 //! alive with `#[used]` since nothing references most of them -- the
 //! bootloader finds them by scanning that section (see kernel/linker.ld
 //! for where it's placed) and fills in each `response` before handing
@@ -102,37 +102,37 @@ pub struct CmdlineResponse {
 }
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut BASE_REVISION: [u64; 3] = [0xf9562b2d5c95a6c8, 0x6a7b384944536bdc, 6];
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut HHDM_REQUEST: Request<HhdmResponse> = Request::new(request_id(0x48dcf1cb8ad2b852, 0x63984e959a98244b));
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut MEMMAP_REQUEST: Request<MemmapResponse> = Request::new(request_id(0x67cf3d9d378a806f, 0xe304acdfc50c3c62));
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut FRAMEBUFFER_REQUEST: Request<FramebufferResponse> =
     Request::new(request_id(0x9d5827dcd881dd75, 0xa3148604f6fab11b));
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut RSDP_REQUEST: Request<RsdpResponse> = Request::new(request_id(0xc5e77b6b397e7b43, 0x27637845accdcf3c));
 
 #[used]
-#[unsafe(link_section = ".limine_requests")]
+#[unsafe(link_section = ".boot_requests")]
 static mut CMDLINE_REQUEST: Request<CmdlineResponse> = Request::new(request_id(0x4b161536e598651e, 0xb390ad4a2f1f303a));
 
 #[used]
-#[unsafe(link_section = ".limine_requests_start")]
+#[unsafe(link_section = ".boot_requests_start")]
 static REQUESTS_START_MARKER: [u64; 4] =
     [0xf6b8f4b39de7d1ae, 0xfab91a6940fcb9cf, 0x785c6ed015d3e316, 0x181e920a7852b9d9];
 
 #[used]
-#[unsafe(link_section = ".limine_requests_end")]
+#[unsafe(link_section = ".boot_requests_end")]
 static REQUESTS_END_MARKER: [u64; 2] = [0xadc0e0531bb10d03, 0x9572709f31764c62];
 
 /// A request's response, if the bootloader answered it. Read volatile:

@@ -1,10 +1,9 @@
 # The bootloader
 
-`bootloader/` is Anshi's UEFI bootloader. It speaks the part of the
-[Limine boot protocol](https://github.com/limine-bootloader/limine-protocol)
-the kernel uses -- Anshi booted through Limine itself until this
-replaced it. `scripts/build-iso.sh` builds it along with everything
-else, which needs the UEFI Rust target (the container already has it):
+`bootloader/` is Anshi's UEFI bootloader: it loads the kernel and hands
+it what it needs to start, through the boot protocol below.
+`scripts/build-iso.sh` builds it along with everything else, which needs
+the UEFI Rust target (the container already has it):
 
 ```sh
 rustup target add x86_64-unknown-uefi
@@ -17,7 +16,8 @@ real PC yet ([real-hardware.md](real-hardware.md)).
 
 A UEFI application, `BOOTX64.EFI`: one `#![no_std]` Rust crate with no
 dependencies, about 1,200 lines with comments, built for
-`x86_64-unknown-uefi`. UEFI does the hard parts -- the firmware has already set up long mode, an
+`x86_64-unknown-uefi`. UEFI does the hard parts -- the firmware has
+already set up long mode, an
 identity map, a memory allocator, a file system and the framebuffer --
 so the loader only reads two files, sets up memory the way the kernel
 expects, and jumps.
@@ -28,7 +28,7 @@ expects, and jumps.
 | `src/efi.rs` | the UEFI interfaces it calls, declared from the specification |
 | `src/elf.rs` | loading the kernel's ELF segments |
 | `src/paging.rs` | the kernel's initial page tables |
-| `src/protocol.rs` | the Limine protocol: finding requests, filling responses, the memory map |
+| `src/protocol.rs` | the boot protocol: finding requests, filling responses, the memory map |
 | `boot.conf` | the configuration, installed as `/boot/boot.conf` |
 
 ## Configuration
@@ -72,20 +72,27 @@ command line to empty, and a missing file means both defaults.
 Nothing after step 5 can fail: the firmware console is gone by then, so
 every buffer is allocated beforehand at its maximum size.
 
-## The protocol subset
+## The boot protocol
 
-The kernel's requests (`kernel/src/boot/requests.rs`) are found by
-scanning its loaded image between the protocol's start and end markers.
-The loader answers:
+The kernel asks for what it needs with requests: `#[used]` statics in
+its `.boot_requests` section (`kernel/src/boot/requests.rs`), between a
+4-word start marker and a 2-word end marker. Each request is a 4-word
+ID (two common magic words, then two naming the request), a revision,
+and a response pointer the loader fills in. The loader finds them by
+scanning the loaded image between the markers. Every pointer it hands
+over is a direct-map address, except the RSDP's, which is physical.
+
+A base revision tag (two magic words, then the revision the kernel was
+written for, 6) sits in the same section. The loader zeroes the
+revision when it supports it; the kernel refuses to boot otherwise.
 
 | Request | Answer |
 |---|---|
-| Base revision 6 | accepted (revisions up to 6) |
-| HHDM | offset `0xffff800000000000` |
+| HHDM | the direct map's offset, `0xffff800000000000` |
 | Memory map | the firmware map, converted, sorted and merged |
 | Framebuffer | the console's GOP mode, if it has a linear framebuffer |
-| RSDP | the physical address, as revision 3 and later specify |
-| Executable command line | `cmdline:` from `boot.conf` |
+| RSDP | the ACPI RSDP's physical address |
+| Command line | `cmdline:` from `boot.conf` |
 
 Firmware memory types become protocol types like so:
 
@@ -102,9 +109,9 @@ framebuffer added as framebuffer. The kernel never reuses
 bootloader-reclaimable memory, which matters: it keeps running on the
 loader's page tables and stack.
 
-Any other request is left unanswered, as the protocol allows. A kernel
-that starts using one -- multiprocessor startup, say -- needs it added
-here before it can boot with this loader.
+A request the loader doesn't know is left unanswered: its response
+pointer stays null. Anything new the kernel asks for -- multiprocessor
+startup, say -- needs an answer added to `protocol.rs`.
 
 ## On a CD or USB stick
 
@@ -120,10 +127,8 @@ so images over 32 MiB rely on the firmware reading the partition's real
 size. The image is about 15 MiB today, nearly all of it the kernel and
 the programs inside it.
 
-## Compared with Limine
+## Limits
 
-What it leaves out next to Limine: legacy BIOS boot, a boot menu,
-starting the other CPUs, kernel address randomization, modules, other
-protocols, and Limine's years of workarounds for odd firmware. It also
-only supports 4-level paging, and refuses to boot if the firmware runs
-5-level. On the other hand, it's small enough to read in one sitting.
+No legacy BIOS boot, no boot menu, no other CPUs started, no kernel
+address randomization and no modules. It only supports 4-level paging,
+and refuses to boot if the firmware runs 5-level.

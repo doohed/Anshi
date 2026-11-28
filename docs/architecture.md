@@ -6,7 +6,7 @@ How Anshi is put together, subsystem by subsystem.
 
 
 - **Bootloader:** Anshi's own (`bootloader/`), a UEFI application that
-  loads the kernel with the subset of the Limine boot protocol it uses —
+  loads the kernel and answers its boot protocol requests —
   UEFI only, no legacy BIOS path. See [bootloader.md](bootloader.md).
 - **Kernel:** a 64-bit ELF, linked to the top of the address space
   (`0xffffffff80000000`) per the boot protocol, loaded directly by the

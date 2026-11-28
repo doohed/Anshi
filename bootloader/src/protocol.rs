@@ -1,6 +1,6 @@
-//! The subset of the Limine boot protocol the kernel uses: base revision
-//! 6 with the HHDM, memory map, framebuffer, RSDP and command line
-//! requests (kernel/src/boot/requests.rs declares the same structs). The
+//! The boot protocol (docs/bootloader.md): base revision 6 with the HHDM,
+//! memory map, framebuffer, RSDP and command line requests
+//! (kernel/src/boot/requests.rs declares the same structs). The
 //! kernel's requests are found by scanning its loaded image; each answer
 //! lives in one Handoff block of bootloader-reclaimable memory, and every
 //! pointer in it is a direct-map (HHDM) address, as the protocol says.
@@ -159,7 +159,7 @@ impl Handoff {
     }
 
     pub fn set_rsdp(&mut self, phys: u64) {
-        self.rsdp.address = phys; // Physical, from base revision 3 on.
+        self.rsdp.address = phys;
     }
 
     /// Describes the display's framebuffer, if it can be drawn on
