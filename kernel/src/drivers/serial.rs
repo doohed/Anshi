@@ -124,3 +124,28 @@ macro_rules! kprintln {
     () => { kprint!("\n") };
     ($($arg:tt)*) => { kprint!("{}\n", format_args!($($arg)*)) };
 }
+
+/// Leveled kernel log lines: `kerr!("nvme: reset failed")` prints
+/// `error: nvme: reset failed`, the tag colored on the screen and in a
+/// terminal on the serial port. Same destinations as kprintln!.
+#[allow(unused_macros)]
+macro_rules! klog {
+    ($tag:literal, $($arg:tt)*) => {
+        kprint!(concat!($tag, " {}\n"), format_args!($($arg)*))
+    };
+}
+
+#[allow(unused_macros)]
+macro_rules! kerr {
+    ($($arg:tt)*) => { klog!("\x1b[1;31merror:\x1b[0m", $($arg)*) };
+}
+
+#[allow(unused_macros)]
+macro_rules! kwarn {
+    ($($arg:tt)*) => { klog!("\x1b[1;33mwarning:\x1b[0m", $($arg)*) };
+}
+
+#[allow(unused_macros)]
+macro_rules! kinfo {
+    ($($arg:tt)*) => { klog!("\x1b[36minfo:\x1b[0m", $($arg)*) };
+}
