@@ -366,6 +366,17 @@ pub fn listen(fd: c_int, backlog: c_int) -> i64 {
     unsafe { syscall3(50, fd as u64, backlog as u64, 0) }
 }
 
+/// The newest `len` bytes of the kernel log, from the start of a line
+/// (syslog(2)'s READ_ALL); the byte count.
+pub unsafe fn syslog_read(buf: *mut u8, len: usize) -> i64 {
+    unsafe { syscall3(103, 3, buf as u64, len as u64) }
+}
+
+/// How many bytes of kernel log the kernel keeps (syslog(2)'s SIZE_BUFFER).
+pub fn syslog_size() -> i64 {
+    unsafe { syscall3(103, 10, 0, 0) }
+}
+
 /// Fills `buf` from the kernel's random generator; the byte count.
 pub unsafe fn getrandom(buf: *mut u8, len: usize) -> i64 {
     unsafe { syscall3(318, buf as u64, len as u64, 0) }

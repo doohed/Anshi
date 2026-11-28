@@ -14,7 +14,7 @@ use crate::arch::x86_64::{enable_interrupts, halt_forever};
 use crate::console::fbconsole;
 use crate::drivers::timer::{self, TIMER_HZ};
 use crate::drivers::virtio::blk;
-use crate::drivers::{block, disktest, input, nic, partition, pci};
+use crate::drivers::{block, disktest, input, nic, partition, pci, serial};
 use crate::exec::process::{self, KERNEL_PARENT_PID};
 use crate::fs::blkfs;
 use crate::fs::vfs::{self, Vnode};
@@ -32,11 +32,12 @@ fn cwd() -> *mut Vnode {
 
 type Builtin = fn(&str);
 
-const BUILTINS: [(&str, &str, Builtin); 25] = [
+const BUILTINS: [(&str, &str, Builtin); 26] = [
     ("help", "list commands", cmd_help),
-    ("echo", "echo <text> -- print text back", |args| kprintln!("{args}")),
+    ("dmesg", "print the kernel log kept since boot (the newest 64 KiB)", cmd_dmesg),
+    ("echo", "echo <text> -- print text back", |args| cprintln!("{args}")),
     ("clear", "clear the screen", |_| fbconsole::clear()),
-    ("uname", "print kernel/arch info", |_| kprintln!("Anshi x86_64 (UEFI/Limine)")),
+    ("uname", "print kernel/arch info", |_| cprintln!("Anshi x86_64 (UEFI/Limine)")),
     ("meminfo", "print physical memory allocator stats", cmd_meminfo),
     ("lspci", "list PCI devices found at boot", |_| pci::print_devices()),
     ("netinfo", "list network interfaces and their addresses", |_| net::print_info()),
@@ -52,7 +53,7 @@ const BUILTINS: [(&str, &str, Builtin); 25] = [
     ("copy", "copy dir|file <src> <dest> -- duplicate a file or directory tree", cmd_copy),
     ("move", "move dir|file <src> <dest> -- rename/relocate", cmd_move),
     ("cd", "cd [path] -- change directory (no path -- go to /)", cmd_cd),
-    ("pwd", "print the current directory", |_| kprintln!("{}", vfs::path(cwd()))),
+    ("pwd", "print the current directory", |_| cprintln!("{}", vfs::path(cwd()))),
     ("ls", "ls [path] -- list a directory's contents", |args| vfs::list(cwd(), args)),
     ("cat", "cat <file> -- print a file's contents", cmd_cat),
     ("write", "write <file> <text...> -- overwrite a file's contents", cmd_write),
@@ -88,17 +89,17 @@ fn read_line() -> String {
         }
         match c {
             b'\n' | b'\r' => {
-                kprintln!();
+                cprintln!();
                 return line;
             }
             b'\x08' | 0x7F => {
                 if line.pop().is_some() {
-                    kprint!("\x08 \x08");
+                    cprint!("\x08 \x08");
                 }
             }
             _ if line.len() + 1 < LINE_MAX && c.is_ascii() => {
                 line.push(c as char);
-                kprint!("{}", c as char);
+                cprint!("{}", c as char);
             }
             _ => {}
         }
@@ -106,15 +107,24 @@ fn read_line() -> String {
 }
 
 fn cmd_help(_: &str) {
-    kprintln!("Available commands:");
+    cprintln!("Available commands:");
     for (name, help, _) in BUILTINS {
-        kprintln!("  {name} - {help}");
+        cprintln!("  {name} - {help}");
     }
+}
+
+fn cmd_dmesg(_: &str) {
+    let mut log = alloc::vec![0; serial::LOG_SIZE];
+    let n = serial::read_log(&mut log);
+    // One flush for the lot, as a program's write() gets.
+    fbconsole::begin_batch();
+    log[..n].iter().for_each(|&b| serial::kout(b));
+    fbconsole::end_batch();
 }
 
 fn cmd_meminfo(_: &str) {
     let (free, total) = (pmm::free_page_count(), pmm::total_page_count());
-    kprintln!(
+    cprintln!(
         "{free} / {total} pages free ({} / {} MiB)",
         free * PAGE_SIZE / (1024 * 1024),
         total * PAGE_SIZE / (1024 * 1024)
@@ -123,7 +133,7 @@ fn cmd_meminfo(_: &str) {
 
 fn cmd_lsblk(_: &str) {
     if block::count() == 0 {
-        kprintln!("no disks found");
+        cprintln!("no disks found");
     }
     (0..block::count()).filter_map(block::get).for_each(partition::report);
 }
@@ -131,7 +141,7 @@ fn cmd_lsblk(_: &str) {
 fn cmd_disktest(args: &str) {
     let (name, rest) = args.split_once(' ').unwrap_or((args, ""));
     let Some(dev) = block::find(name) else {
-        kprintln!("usage: disktest <disk> [-w] -- disks are listed by lsblk");
+        cprintln!("usage: disktest <disk> [-w] -- disks are listed by lsblk");
         return;
     };
     disktest::run(dev, rest.trim_start() == "-w");
@@ -139,16 +149,16 @@ fn cmd_disktest(args: &str) {
 
 fn cmd_uptime(_: &str) {
     let ms = timer::uptime_ms();
-    kprintln!("{}s ({ms} ms, {} ticks @ {TIMER_HZ} Hz)", ms / 1000, timer::ticks());
+    cprintln!("{}s ({ms} ms, {} ticks @ {TIMER_HZ} Hz)", ms / 1000, timer::ticks());
 }
 
 fn cmd_crash(_: &str) {
-    kprintln!("Triggering a deliberate #DE...");
+    cprintln!("Triggering a deliberate #DE...");
     // A real DIV with a zero divisor -- in asm, so nothing can optimize it
     // away. Vector 0, #DE, no error code. Never returns: the exception
     // handler halts after dumping state.
     unsafe { asm!("xor edx, edx", "mov eax, 1", "xor ecx, ecx", "div ecx", out("eax") _, out("ecx") _, out("edx") _) };
-    kprintln!("unreachable if the #DE handler fired correctly.");
+    cprintln!("unreachable if the #DE handler fired correctly.");
 }
 
 /// A deliberate triple fault: load an empty IDT, so no interrupt has
@@ -161,7 +171,7 @@ fn cmd_crash(_: &str) {
 /// -no-reboot on the QEMU command line, which turns that reset into a
 /// permanent pause.
 fn cmd_reboot(_: &str) {
-    kprintln!("Resetting...");
+    cprintln!("Resetting...");
     let null_idt = [0u8; 10];
     unsafe { asm!("cli", "lidt [{}]", "int3", in(reg) &null_idt) };
     loop {
@@ -170,7 +180,7 @@ fn cmd_reboot(_: &str) {
 }
 
 fn cmd_halt(_: &str) {
-    kprintln!("Halting.");
+    cprintln!("Halting.");
     halt_forever();
 }
 
@@ -192,7 +202,7 @@ fn kind_and_names<'a>(args: &'a str, n: usize, usage: &str) -> Option<(&'a str, 
     match kind {
         Some(kind) if names.len() == n => Some((kind, names)),
         _ => {
-            kprintln!("usage: {usage}");
+            cprintln!("usage: {usage}");
             None
         }
     }
@@ -226,15 +236,15 @@ fn cmd_cd(args: &str) {
         return;
     }
     match vfs::resolve(cwd(), args) {
-        None => kprintln!("cd: {args}: no such directory"),
-        Some(dir) if !unsafe { (*dir).is_dir() } => kprintln!("cd: {args}: not a directory"),
+        None => cprintln!("cd: {args}: no such directory"),
+        Some(dir) if !unsafe { (*dir).is_dir() } => cprintln!("cd: {args}: not a directory"),
         Some(dir) => unsafe { *CWD.get() = dir },
     }
 }
 
 fn cmd_cat(args: &str) {
     if args.is_empty() {
-        kprintln!("usage: cat <file>");
+        cprintln!("usage: cat <file>");
         return;
     }
     vfs::cat(cwd(), args);
@@ -243,7 +253,7 @@ fn cmd_cat(args: &str) {
 fn cmd_write(args: &str) {
     let args = args.trim_start_matches(' ');
     if args.is_empty() {
-        kprintln!("usage: write <file> <text...>");
+        cprintln!("usage: write <file> <text...>");
         return;
     }
     let (name, text) = args.split_once(' ').unwrap_or((args, ""));
@@ -252,11 +262,11 @@ fn cmd_write(args: &str) {
 
 fn cmd_sync(_: &str) {
     if !blk::is_ready() {
-        kprintln!("sync: no virtio-blk device -- nothing to persist to");
+        cprintln!("sync: no virtio-blk device -- nothing to persist to");
         return;
     }
     if blkfs::save() {
-        kprintln!("Filesystem synced.");
+        cprintln!("Filesystem synced.");
     }
 }
 
@@ -280,12 +290,12 @@ fn cmd_run(args: &str) {
     // Whitespace-separated, no quoting, at most 16 arguments.
     let argv: Vec<&[u8]> = args.split_whitespace().take(16).map(str::as_bytes).collect();
     let Some(&name) = argv.first() else {
-        kprintln!("usage: run <path> [args...]");
+        cprintln!("usage: run <path> [args...]");
         return;
     };
     let name = core::str::from_utf8(name).unwrap_or("");
     let Some(node) = resolve_program(name) else {
-        kprintln!("run: {name}: no such program");
+        cprintln!("run: {name}: no such program");
         return;
     };
     // The program starts in the shell's own directory, so a relative
@@ -302,13 +312,13 @@ fn cmd_run(args: &str) {
 /// Never returns.
 pub fn run() -> ! {
     unsafe { *CWD.get() = vfs::root() };
-    kprintln!("\nType 'help' for a list of commands.");
+    cprintln!("\nType 'help' for a list of commands.");
     loop {
         // A program that just finished left the kernel here from inside a
         // syscall, with interrupts still off -- which would stop the tick
         // (uptime, timeouts) for as long as this shell runs.
         enable_interrupts();
-        kprint!("Anshi:{}> ", vfs::path(cwd()));
+        cprint!("Anshi:{}> ", vfs::path(cwd()));
         let line = read_line();
         let line = line.trim_start_matches(' ');
         let (cmd, args) = line.split_once(' ').unwrap_or((line, ""));
@@ -316,8 +326,18 @@ pub fn run() -> ! {
         if cmd.is_empty() {
             continue;
         }
-        if let Some((_, _, f)) = BUILTINS.iter().find(|(name, _, _)| name.eq_ignore_ascii_case(cmd)) {
+        if let Some((name, _, f)) = BUILTINS.iter().find(|(name, _, _)| name.eq_ignore_ascii_case(cmd)) {
+            // A builtin's reply (ls, lspci, ...) goes through the log's
+            // helpers but isn't log, so it isn't kept for dmesg. A program
+            // run from here logs as usual.
+            let keep_log = *name == "run";
+            if !keep_log {
+                serial::pause_log(true);
+            }
             f(args);
+            if !keep_log {
+                serial::pause_log(false);
+            }
         } else if resolve_program(cmd).is_some() {
             // Not a builtin: run it as a program, so `scarf .` works like in
             // any shell rather than needing `run scarf .`. Builtins win a
@@ -325,7 +345,7 @@ pub fn run() -> ! {
             // shadow `ls` or `cd`.
             cmd_run(line);
         } else {
-            kprintln!("unknown command: {} (try 'help')", cmd.to_ascii_lowercase());
+            cprintln!("unknown command: {} (try 'help')", cmd.to_ascii_lowercase());
         }
     }
 }

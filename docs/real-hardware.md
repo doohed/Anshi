@@ -162,7 +162,9 @@ invisible.
 - Bring the framebuffer console up **before** PCI enumeration (the GOP
   path doesn't need PCI), so early panics land on screen.
 - Keep a kernel log ring buffer from the first log line, replayed onto
-  the screen once fbconsole is up, and add a `dmesg` builtin.
+  the screen once fbconsole is up, and add a `dmesg` builtin. **The
+  buffer and `dmesg` are done** (`drivers/serial.rs`, in both shells);
+  the replay onto the screen isn't.
 - Make the exception handler's register dump fit on one screen, and stop
   there instead of scrolling it away.
 

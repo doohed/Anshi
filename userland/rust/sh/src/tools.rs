@@ -1,6 +1,7 @@
 //! Small text tools, built in so pipelines have something to feed:
 //! grep, head, tail, wc, sort, seq, printf, basename, dirname. Each reads
-//! its files, or stdin when given none (or `-`).
+//! its files, or stdin when given none (or `-`). And dmesg, which reads
+//! the kernel log.
 
 use alloc::format;
 use alloc::string::String;
@@ -9,7 +10,7 @@ use alloc::vec::Vec;
 use crate::commands::unescape;
 use crate::term;
 
-const TOOLS: [&str; 9] = ["grep", "head", "tail", "wc", "sort", "seq", "printf", "basename", "dirname"];
+const TOOLS: [&str; 10] = ["grep", "head", "tail", "wc", "sort", "seq", "printf", "basename", "dirname", "dmesg"];
 
 pub fn is_tool(name: &str) -> bool {
     TOOLS.contains(&name)
@@ -23,6 +24,7 @@ pub fn run(name: &str, args: &[&str]) -> i32 {
         "sort" => sort(args),
         "seq" => seq(args),
         "printf" => printf(args),
+        "dmesg" => dmesg(args),
         "basename" => match args {
             [path, rest @ ..] => {
                 let trimmed = path.trim_end_matches('/');
@@ -58,6 +60,22 @@ pub fn run(name: &str, args: &[&str]) -> i32 {
 
 fn out(s: &str) {
     anshi::write_all(1, s.as_bytes());
+}
+
+/// The kernel log the kernel keeps: everything it has logged since boot,
+/// or the newest part of it.
+fn dmesg(args: &[&str]) -> i32 {
+    if !args.is_empty() {
+        return usage("dmesg");
+    }
+    let mut log = alloc::vec![0; anshi::sys::syslog_size().max(0) as usize];
+    let n = unsafe { anshi::sys::syslog_read(log.as_mut_ptr(), log.len()) };
+    if n < 0 {
+        term::error("dmesg: can't read the kernel log");
+        return 1;
+    }
+    anshi::write_all(1, &log[..n as usize]);
+    0
 }
 
 fn usage(u: &str) -> i32 {

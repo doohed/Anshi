@@ -59,6 +59,7 @@ const SYS_CHDIR: u64 = 80;
 const SYS_RENAME: u64 = 82;
 const SYS_MKDIR: u64 = 83;
 const SYS_UNLINK: u64 = 87;
+const SYS_SYSLOG: u64 = 103;
 const SYS_SYNC: u64 = 162;
 const SYS_GETDENTS: u64 = 217;
 const SYS_CLOCK_GETTIME: u64 = 228;
@@ -503,14 +504,14 @@ fn console_read(out: &mut [u8]) -> Option<i64> {
         }
         match c {
             b'\n' | b'\r' => {
-                kprint!("\n");
+                cprint!("\n");
                 break;
             }
             0x04 if n == 0 => return Some(0), // Ctrl-D on an empty line: EOF.
             b'\x08' | 0x7F => {
                 if n > 0 {
                     n -= 1;
-                    kprint!("\x08 \x08");
+                    cprint!("\x08 \x08");
                 }
             }
             _ => {
@@ -760,6 +761,21 @@ fn sys_recvfrom(fd: u64, buf: u64, len: u64, addr: u64, len_ptr: u64) -> Option<
 
 /// getrandom(buf, len, flags): fills the buffer from the kernel's
 /// generator (random.rs) -- never blocks, never short. Flags are ignored.
+/// syslog(2)'s two read-only actions, with Linux's numbers: 3 (READ_ALL)
+/// copies the newest `len` bytes of the kernel log, from the start of a
+/// line, and returns how many; 10 (SIZE_BUFFER) is the log's capacity.
+/// Nothing clears it or changes what reaches the console.
+const SYSLOG_READ_ALL: u64 = 3;
+const SYSLOG_SIZE_BUFFER: u64 = 10;
+
+fn sys_syslog(action: u64, buf: u64, len: u64) -> Option<i64> {
+    match action {
+        SYSLOG_READ_ALL => Some(serial::read_log(user_slice(buf, len)?) as i64),
+        SYSLOG_SIZE_BUFFER => Some(serial::LOG_SIZE as i64),
+        _ => None,
+    }
+}
+
 fn sys_getrandom(buf: u64, len: u64) -> Option<i64> {
     let out = user_slice(buf, len.min(GETRANDOM_MAX))?;
     random::fill(out);
@@ -938,6 +954,7 @@ pub extern "C" fn syscall_dispatch(frame: *mut InterruptFrame) {
         SYS_RENAME => sys_rename(a1, a2),
         SYS_COPY => sys_copy(a1, a2),
         SYS_SYNC => sys_sync(),
+        SYS_SYSLOG => sys_syslog(a1, a2, a3),
         SYS_CLOCK_GETTIME => sys_clock_gettime(a1, a2),
         SYS_GETDENTS => sys_getdents(a1, a2),
         SYS_BRK => sys_brk(a1),

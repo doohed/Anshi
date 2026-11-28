@@ -230,6 +230,7 @@ Run `help` for the full list. File commands:
 | `create`, `delete`, `copy`, `move` | the kernel shell's spellings (`create dir x`, `delete file x`, ...) |
 | `sync` | write the filesystem to disk now |
 | `configure` | choose how the prompt looks (above) |
+| `dmesg` | the kernel log kept since boot (the newest 64 KiB): what the boot printed, and messages that only went to serial or were kept off the screen while a program ran; pipes like any tool (`dmesg \| grep nvme`) |
 | `history`, `clear`, `help`, `exit [n]` | |
 
 Text tools, so pipelines have something to feed. Each reads its files,

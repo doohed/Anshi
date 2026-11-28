@@ -55,7 +55,11 @@ How Anshi is put together, subsystem by subsystem.
   debuggable via `-serial stdio` even before the framebuffer driver works.
   `serial::init()` checks the UART is really there (a loopback self-test)
   and goes quiet if not, as on many real PCs. A kernel panic prints its
-  message the same way and halts.
+  message the same way and halts. The log is also kept: the newest 64
+  KiB of it, in a buffer in `drivers/serial.rs`, which `dmesg` (in both
+  shells) and `syslog(2)` read -- including what only went to serial and
+  what was kept off a program's screen. Terminal output isn't kept:
+  programs' writes, echo, and the kernel shell's replies (`cprint!`).
 - **Timer:** `drivers/timer.rs` ticks at 100 Hz from the Local APIC timer
   (xAPIC or x2APIC), calibrated against the ACPI PM timer that
   `drivers/acpi.rs` finds in the FADT. The PIT through the 8259 is only

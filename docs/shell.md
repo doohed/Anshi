@@ -17,6 +17,7 @@ verb-first pattern for `delete`/`copy`/`move`:
 | Command | Purpose |
 |---|---|
 | `help` | list commands |
+| `dmesg` | the kernel log kept since boot (the newest 64 KiB) |
 | `echo <text>` | print text back |
 | `clear` | clear the screen |
 | `uname` | kernel/arch info |
