@@ -1,13 +1,16 @@
 //! COM1, used both as a debug console and as an input source, plus the
 //! kernel log itself: kprint!/kprintln!, which reach serial and, once
 //! it's up, the framebuffer console (console/fbconsole.rs), and are kept
-//! in a 64 KiB buffer for `dmesg`.
+//! in a 64 KiB buffer for `dmesg`; and kerr!/kwarn!/kinfo!, the same with
+//! a timestamp and a level, filtered by `loglevel`.
 
 use core::arch::asm;
 use core::fmt;
 
 use crate::arch::x86_64::io::{inb, outb};
 use crate::arch::x86_64::{enable_interrupts, interrupts_enabled};
+use crate::boot::requests;
+use crate::drivers::timer;
 use crate::sync::Global;
 
 const COM1: u16 = 0x3F8;
@@ -237,35 +240,121 @@ macro_rules! cprintln {
     ($($arg:tt)*) => { cprint!("{}\n", format_args!($($arg)*)) };
 }
 
-/// Leveled kernel log lines: `kerr!("nvme: reset failed")` prints
-/// `[   3.410] error: nvme: reset failed` -- seconds since boot (timer
-/// ticks, so 10 ms steps; 0.000 before the timer runs), then the tag,
-/// colored on the screen and in a terminal on the serial port. Same
-/// destinations as kprintln!.
-#[allow(unused_macros)]
-macro_rules! klog {
-    ($tag:literal, $($arg:tt)*) => {{
-        let ms = $crate::drivers::timer::uptime_ms();
-        kprint!(
-            concat!("[{:>5}.{:03}] ", $tag, " {}\n"),
-            ms / 1000,
-            ms % 1000,
-            format_args!($($arg)*)
-        )
-    }};
+/// How important a leveled log line is -- kerr!, kwarn!, kinfo! -- most
+/// important first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    Error,
+    Warn,
+    Info,
 }
 
+impl Level {
+    pub fn parse(name: &str) -> Option<Level> {
+        match name {
+            "error" | "err" => Some(Level::Error),
+            "warn" | "warning" => Some(Level::Warn),
+            "info" => Some(Level::Info),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Level::Error => "error",
+            Level::Warn => "warn",
+            Level::Info => "info",
+        }
+    }
+
+    /// What starts the line, colored on the screen and in a terminal on
+    /// the serial port.
+    fn tag(self) -> &'static str {
+        match self {
+            Level::Error => "\x1b[1;31merror:\x1b[0m",
+            Level::Warn => "\x1b[1;33mwarning:\x1b[0m",
+            Level::Info => "\x1b[36minfo:\x1b[0m",
+        }
+    }
+
+    /// Linux's number for it (KERN_ERR, KERN_WARNING, KERN_INFO), which
+    /// syslog(2)'s console level is counted in.
+    fn priority(self) -> u64 {
+        match self {
+            Level::Error => 3,
+            Level::Warn => 4,
+            Level::Info => 6,
+        }
+    }
+}
+
+/// The least important level that still prints. Lines below it are kept
+/// for `dmesg` but not shown. Error is as high as it goes, so errors
+/// always print.
+static SHOWN: Global<Level> = Global::new(Level::Info);
+
+pub fn level() -> Level {
+    unsafe { *SHOWN.get() }
+}
+
+pub fn set_level(level: Level) {
+    unsafe { *SHOWN.get() = level };
+}
+
+/// Takes the level from the kernel command line's `loglevel=` (error,
+/// warn or info), if it has one -- first thing at boot, before anything
+/// is logged at a level.
+pub fn init_level() {
+    let Some(name) = requests::option_value("loglevel") else { return };
+    match Level::parse(name) {
+        Some(level) => set_level(level),
+        None => log_line(Level::Warn, format_args!("loglevel={name}: not a level (error, warn or info)")),
+    }
+}
+
+/// syslog(2)'s CONSOLE_LEVEL, in Linux's numbering: lines whose priority
+/// is below `n` print. Below 4 still shows errors.
+pub fn set_console_level(n: u64) {
+    let level = [Level::Info, Level::Warn].into_iter().find(|l| l.priority() < n).unwrap_or(Level::Error);
+    set_level(level);
+}
+
+/// One leveled line -- `[   3.410] error: nvme: reset failed`: seconds
+/// since boot (timer ticks, so 10 ms steps; 0.000 before the timer runs),
+/// the level's tag, the message. Printed like kprintln! if `level` is
+/// shown, and kept for `dmesg` either way.
+pub fn log_line(level: Level, args: fmt::Arguments) {
+    let ms = timer::uptime_ms();
+    let (mut shown, mut hidden) = (Klog, Kept);
+    let out: &mut dyn fmt::Write = if level <= self::level() { &mut shown } else { &mut hidden };
+    let _ = writeln!(out, "[{:>5}.{:03}] {} {args}", ms / 1000, ms % 1000, level.tag());
+}
+
+/// `core::fmt` sink for a log line that isn't shown: the log buffer only.
+struct Kept;
+
+impl fmt::Write for Kept {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        record(s.as_bytes());
+        Ok(())
+    }
+}
+
+/// Leveled kernel log lines; see log_line(). `kerr!("nvme: reset
+/// failed")` always prints, kwarn! and kinfo! only down to the level
+/// set at boot (`loglevel=`) or since (the kernel shell's `loglevel`,
+/// `dmesg -n`).
 #[allow(unused_macros)]
 macro_rules! kerr {
-    ($($arg:tt)*) => { klog!("\x1b[1;31merror:\x1b[0m", $($arg)*) };
+    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Error, format_args!($($arg)*)) };
 }
 
 #[allow(unused_macros)]
 macro_rules! kwarn {
-    ($($arg:tt)*) => { klog!("\x1b[1;33mwarning:\x1b[0m", $($arg)*) };
+    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Warn, format_args!($($arg)*)) };
 }
 
 #[allow(unused_macros)]
 macro_rules! kinfo {
-    ($($arg:tt)*) => { klog!("\x1b[36minfo:\x1b[0m", $($arg)*) };
+    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Info, format_args!($($arg)*)) };
 }

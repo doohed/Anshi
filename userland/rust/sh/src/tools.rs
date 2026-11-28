@@ -63,10 +63,29 @@ fn out(s: &str) {
 }
 
 /// The kernel log the kernel keeps: everything it has logged since boot,
-/// or the newest part of it.
+/// or the newest part of it. `-n` sets which leveled lines print from now
+/// on: a name, or Linux's console level number.
 fn dmesg(args: &[&str]) -> i32 {
-    if !args.is_empty() {
-        return usage("dmesg");
+    const USAGE: &str = "dmesg [-n error|warn|info]";
+    match args {
+        [] => {}
+        ["-n", level] => {
+            let n = match *level {
+                "error" | "err" => 4,
+                "warn" | "warning" => 5,
+                "info" => 7,
+                n => match n.parse() {
+                    Ok(n @ 1..=8) => n,
+                    _ => return usage(USAGE),
+                },
+            };
+            if anshi::sys::syslog_console_level(n) < 0 {
+                term::error("dmesg: can't set the log level");
+                return 1;
+            }
+            return 0;
+        }
+        _ => return usage(USAGE),
     }
     let mut log = alloc::vec![0; anshi::sys::syslog_size().max(0) as usize];
     let n = unsafe { anshi::sys::syslog_read(log.as_mut_ptr(), log.len()) };

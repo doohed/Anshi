@@ -87,8 +87,10 @@ the kernel command line says `allow-disk-writes`.
 `Vec<u8>`, for one. Page-granular memory comes straight from `mm::pmm`.
 
 **Logging.** `kprint!`/`kprintln!` (and `kerr!`/`kwarn!`/`kinfo!`, which
-add a timestamp and a level) go to COM1 and, once it's up, the
-framebuffer console, and are kept in a 64 KiB buffer for `dmesg`.
+add a timestamp and a level, and print only down to the level set by
+`loglevel=` or `loglevel` -- see [architecture.md](architecture.md)) go
+to COM1 and, once it's up, the framebuffer console, and are kept in a
+64 KiB buffer for `dmesg`.
 `cprint!`/`cprintln!` print the same way without being kept, for
 terminal output that isn't log. The userland programs the kernel boots with are
 embedded with `include_bytes!` (`exec/blobs.rs`) from the `.elf.bin`

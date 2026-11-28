@@ -761,16 +761,23 @@ fn sys_recvfrom(fd: u64, buf: u64, len: u64, addr: u64, len_ptr: u64) -> Option<
 
 /// getrandom(buf, len, flags): fills the buffer from the kernel's
 /// generator (random.rs) -- never blocks, never short. Flags are ignored.
-/// syslog(2)'s two read-only actions, with Linux's numbers: 3 (READ_ALL)
-/// copies the newest `len` bytes of the kernel log, from the start of a
-/// line, and returns how many; 10 (SIZE_BUFFER) is the log's capacity.
-/// Nothing clears it or changes what reaches the console.
+/// syslog(2)'s actions, with Linux's numbers: 3 (READ_ALL) copies the
+/// newest `len` bytes of the kernel log, from the start of a line, and
+/// returns how many; 8 (CONSOLE_LEVEL) sets which leveled lines print,
+/// `len` being Linux's console level (1-8: lines with a priority below it
+/// print, errors always); 10 (SIZE_BUFFER) is the log's capacity. Nothing
+/// clears the log.
 const SYSLOG_READ_ALL: u64 = 3;
+const SYSLOG_CONSOLE_LEVEL: u64 = 8;
 const SYSLOG_SIZE_BUFFER: u64 = 10;
 
 fn sys_syslog(action: u64, buf: u64, len: u64) -> Option<i64> {
     match action {
         SYSLOG_READ_ALL => Some(serial::read_log(user_slice(buf, len)?) as i64),
+        SYSLOG_CONSOLE_LEVEL if (1..=8).contains(&len) => {
+            serial::set_console_level(len);
+            Some(0)
+        }
         SYSLOG_SIZE_BUFFER => Some(serial::LOG_SIZE as i64),
         _ => None,
     }

@@ -372,6 +372,12 @@ pub unsafe fn syslog_read(buf: *mut u8, len: usize) -> i64 {
     unsafe { syscall3(103, 3, buf as u64, len as u64) }
 }
 
+/// Sets which leveled kernel log lines print (syslog(2)'s CONSOLE_LEVEL):
+/// those with a Linux priority below `level`, 1-8 -- errors always.
+pub fn syslog_console_level(level: u64) -> i64 {
+    unsafe { syscall3(103, 8, 0, level) }
+}
+
 /// How many bytes of kernel log the kernel keeps (syslog(2)'s SIZE_BUFFER).
 pub fn syslog_size() -> i64 {
     unsafe { syscall3(103, 10, 0, 0) }

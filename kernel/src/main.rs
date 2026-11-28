@@ -112,6 +112,7 @@ pub extern "C" fn kmain() -> ! {
         kprintln!("PANIC: bootloader does not support the requested base revision");
         halt_forever();
     }
+    serial::init_level();
     log_boot_info();
 
     gdt::init();

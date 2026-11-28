@@ -32,9 +32,10 @@ fn cwd() -> *mut Vnode {
 
 type Builtin = fn(&str);
 
-const BUILTINS: [(&str, &str, Builtin); 26] = [
+const BUILTINS: [(&str, &str, Builtin); 27] = [
     ("help", "list commands", cmd_help),
     ("dmesg", "print the kernel log kept since boot (the newest 64 KiB)", cmd_dmesg),
+    ("loglevel", "loglevel [error|warn|info] -- which log lines print (no level: show it)", cmd_loglevel),
     ("echo", "echo <text> -- print text back", |args| cprintln!("{args}")),
     ("clear", "clear the screen", |_| fbconsole::clear()),
     ("uname", "print kernel/arch info", |_| cprintln!("Anshi x86_64 (UEFI/Limine)")),
@@ -120,6 +121,17 @@ fn cmd_dmesg(_: &str) {
     fbconsole::begin_batch();
     log[..n].iter().for_each(|&b| serial::kout(b));
     fbconsole::end_batch();
+}
+
+fn cmd_loglevel(args: &str) {
+    if !args.is_empty() {
+        let Some(level) = serial::Level::parse(args) else {
+            cprintln!("usage: loglevel [error|warn|info]");
+            return;
+        };
+        serial::set_level(level);
+    }
+    cprintln!("loglevel: {} -- errors always print; lines below it are still kept for dmesg", serial::level().name());
 }
 
 fn cmd_meminfo(_: &str) {

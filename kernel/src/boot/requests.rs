@@ -175,13 +175,25 @@ pub fn phys_to_virt<T>(phys: u64) -> *mut T {
     (phys + hhdm_offset()) as *mut T
 }
 
-/// Whether `word` is one of the space-separated words of the kernel
-/// command line (limine.conf's `cmdline:`).
+/// The space-separated words of the kernel command line (limine.conf's
+/// `cmdline:`); none if there isn't one.
+fn cmdline_words() -> impl Iterator<Item = &'static [u8]> {
+    let line = response(&raw const CMDLINE_REQUEST)
+        .filter(|c| !c.cmdline.is_null())
+        .map_or(&[][..], |c| unsafe { CStr::from_ptr(c.cmdline) }.to_bytes());
+    line.split(|&b| b == b' ').filter(|w| !w.is_empty())
+}
+
+/// Whether `word` is one of the words of the kernel command line.
 pub fn option(word: &str) -> bool {
-    let Some(cmdline) = response(&raw const CMDLINE_REQUEST) else { return false };
-    if cmdline.cmdline.is_null() {
-        return false;
-    }
-    let line = unsafe { CStr::from_ptr(cmdline.cmdline) }.to_bytes();
-    line.split(|&b| b == b' ').any(|w| w == word.as_bytes())
+    cmdline_words().any(|w| w == word.as_bytes())
+}
+
+/// The value of a `key=value` word on the kernel command line, if it has
+/// one (the last, if several do).
+pub fn option_value(key: &str) -> Option<&'static str> {
+    cmdline_words()
+        .filter_map(|w| w.strip_prefix(key.as_bytes())?.strip_prefix(b"="))
+        .last()
+        .and_then(|v| core::str::from_utf8(v).ok())
 }

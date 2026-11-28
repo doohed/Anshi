@@ -32,7 +32,7 @@ termios` has Linux's layout, and so on.
 | 61 | `wait4` | `waitpid(pid, status)` | simplified: no options, no `WNOHANG` |
 | 82 | `rename` | `rename(src, dest)` | move/rename; a `dest` that's an existing directory means *into* it |
 | 87 | `unlink` | `unlink(path)` | removes a file, **or a directory and everything in it**; refuses if any process's cwd is inside |
-| 103 | `syslog` | `syslog_read(buf, len)`, `syslog_size()` (`anshi::sys` names) | read-only: action 3 (`READ_ALL`) copies the newest `len` bytes of the kernel log, from the start of a line; action 10 (`SIZE_BUFFER`) returns its size (64 KiB). Nothing clears it; other actions fail |
+| 103 | `syslog` | `syslog_read(buf, len)`, `syslog_console_level(n)`, `syslog_size()` (`anshi::sys` names) | action 3 (`READ_ALL`) copies the newest `len` bytes of the kernel log, from the start of a line; action 8 (`CONSOLE_LEVEL`) sets which leveled lines print, `len` being Linux's console level 1-8 (lines with a priority below it print: 4 errors, 5 warnings too, 7 everything; errors always print); action 10 (`SIZE_BUFFER`) returns the log's size (64 KiB). Nothing clears the log; other actions fail |
 | 162 | `sync` | `sync()` | writes the whole filesystem to disk; -1 with no disk |
 | 228 | `clock_gettime` | `clock_gettime(clock, timespec*)` | `CLOCK_MONOTONIC` (1): time since boot; `CLOCK_REALTIME` (0): Unix time from the RTC read at boot, -1 if that failed; 10 ms resolution |
 | 318 | `getrandom` | `getrandom(buf, len, flags)` | fills `buf` from the kernel's ChaCha20 generator; never blocks, never short (up to 1 MiB); flags ignored |

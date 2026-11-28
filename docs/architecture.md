@@ -60,6 +60,12 @@ How Anshi is put together, subsystem by subsystem.
   shells) and `syslog(2)` read -- including what only went to serial and
   what was kept off a program's screen. Terminal output isn't kept:
   programs' writes, echo, and the kernel shell's replies (`cprint!`).
+  Lines logged with `kerr!`/`kwarn!`/`kinfo!` carry a timestamp and a
+  level, and a filter decides which print: all by default,
+  `loglevel=warn` or `loglevel=error` on the kernel command line
+  (limine.conf `cmdline:`) to hide the rest from boot on, or the kernel
+  shell's `loglevel` and sh's `dmesg -n` at runtime. Errors always
+  print, and hidden lines are still kept for `dmesg`.
 - **Timer:** `drivers/timer.rs` ticks at 100 Hz from the Local APIC timer
   (xAPIC or x2APIC), calibrated against the ACPI PM timer that
   `drivers/acpi.rs` finds in the FADT. The PIT through the 8259 is only
