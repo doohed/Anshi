@@ -2,7 +2,7 @@
 //! kernel log itself: kprint!/kprintln!, which reach serial and, once
 //! it's up, the framebuffer console (console/fbconsole.rs), and are kept
 //! in a 64 KiB buffer for `dmesg`; and kerr!/kwarn!/kinfo!, the same with
-//! a timestamp and a level, filtered by `loglevel`.
+//! a timestamp, a level and the subsystem, filtered by `loglevel`.
 
 use core::arch::asm;
 use core::fmt;
@@ -308,7 +308,9 @@ pub fn init_level() {
     let Some(name) = requests::option_value("loglevel") else { return };
     match Level::parse(name) {
         Some(level) => set_level(level),
-        None => log_line(Level::Warn, format_args!("loglevel={name}: not a level (error, warn or info)")),
+        None => {
+            log_line(Level::Warn, module_path!(), format_args!("loglevel={name}: not a level (error, warn or info)"))
+        }
     }
 }
 
@@ -319,15 +321,43 @@ pub fn set_console_level(n: u64) {
     set_level(level);
 }
 
+/// Modules that only group others, and so name no subsystem: in
+/// `drivers::nic::e1000`, the subsystem is e1000.
+const GROUPS: [&str; 10] = ["drivers", "arch", "x86_64", "boot", "console", "exec", "fs", "mm", "nic", "util"];
+
+/// The subsystem a module path names: the modules after the crate's,
+/// less the grouping ones, joined by `-`. `kernel::drivers::nvme` is
+/// nvme, `kernel::drivers::virtio::blk` virtio-blk, `kernel::mm::pmm`
+/// pmm. A path of nothing but groups (or the crate root) is its last
+/// module.
+struct Subsystem<'a>(&'a str);
+
+impl fmt::Display for Subsystem<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mut parts = self.0.split("::").skip(1).filter(|m| !GROUPS.contains(m)).peekable();
+        if parts.peek().is_none() {
+            return f.write_str(self.0.rsplit("::").next().unwrap_or(self.0));
+        }
+        for (i, part) in parts.enumerate() {
+            if i > 0 {
+                f.write_str("-")?;
+            }
+            f.write_str(part)?;
+        }
+        Ok(())
+    }
+}
+
 /// One leveled line -- `[   3.410] error: nvme: reset failed`: seconds
 /// since boot (timer ticks, so 10 ms steps; 0.000 before the timer runs),
-/// the level's tag, the message. Printed like kprintln! if `level` is
-/// shown, and kept for `dmesg` either way.
-pub fn log_line(level: Level, args: fmt::Arguments) {
+/// the level's tag, the subsystem `module` (a module_path!()) names, the
+/// message. Printed like kprintln! if `level` is shown, and kept for
+/// `dmesg` either way.
+pub fn log_line(level: Level, module: &str, args: fmt::Arguments) {
     let ms = timer::uptime_ms();
     let (mut shown, mut hidden) = (Klog, Kept);
     let out: &mut dyn fmt::Write = if level <= self::level() { &mut shown } else { &mut hidden };
-    let _ = writeln!(out, "[{:>5}.{:03}] {} {args}", ms / 1000, ms % 1000, level.tag());
+    let _ = writeln!(out, "[{:>5}.{:03}] {} {}: {args}", ms / 1000, ms % 1000, level.tag(), Subsystem(module));
 }
 
 /// `core::fmt` sink for a log line that isn't shown: the log buffer only.
@@ -340,21 +370,28 @@ impl fmt::Write for Kept {
     }
 }
 
-/// Leveled kernel log lines; see log_line(). `kerr!("nvme: reset
-/// failed")` always prints, kwarn! and kinfo! only down to the level
-/// set at boot (`loglevel=`) or since (the kernel shell's `loglevel`,
-/// `dmesg -n`).
+/// Leveled kernel log lines, tagged with the calling module's subsystem;
+/// see log_line(). In drivers/nvme.rs, `kerr!("reset failed")` prints
+/// `error: nvme: reset failed`. kerr! always prints; kwarn! and kinfo!
+/// only down to the level set at boot (`loglevel=`) or since (the kernel
+/// shell's `loglevel`, `dmesg -n`).
 #[allow(unused_macros)]
 macro_rules! kerr {
-    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Error, format_args!($($arg)*)) };
+    ($($arg:tt)*) => {
+        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Error, module_path!(), format_args!($($arg)*))
+    };
 }
 
 #[allow(unused_macros)]
 macro_rules! kwarn {
-    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Warn, format_args!($($arg)*)) };
+    ($($arg:tt)*) => {
+        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Warn, module_path!(), format_args!($($arg)*))
+    };
 }
 
 #[allow(unused_macros)]
 macro_rules! kinfo {
-    ($($arg:tt)*) => { $crate::drivers::serial::log_line($crate::drivers::serial::Level::Info, format_args!($($arg)*)) };
+    ($($arg:tt)*) => {
+        $crate::drivers::serial::log_line($crate::drivers::serial::Level::Info, module_path!(), format_args!($($arg)*))
+    };
 }

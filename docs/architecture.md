@@ -60,8 +60,13 @@ How Anshi is put together, subsystem by subsystem.
   shells) and `syslog(2)` read -- including what only went to serial and
   what was kept off a program's screen. Terminal output isn't kept:
   programs' writes, echo, and the kernel shell's replies (`cprint!`).
-  Lines logged with `kerr!`/`kwarn!`/`kinfo!` carry a timestamp and a
-  level, and a filter decides which print: all by default,
+  Lines logged with `kerr!`/`kwarn!`/`kinfo!` carry a timestamp, a
+  level and a subsystem tag worked out from the calling module's path
+  (`module_path!()`): in `drivers/nvme.rs`, `kerr!("Identify Controller
+  failed")` prints `error: nvme: Identify Controller failed`. Grouping
+  modules drop out and nested ones join with `-`, so `drivers::virtio::blk`
+  is `virtio-blk` and `drivers::nic::e1000` is `e1000`. A filter decides
+  which lines print: all by default,
   `loglevel=warn` or `loglevel=error` on the kernel command line
   (`bootloader/boot.conf` `cmdline:`) to hide the rest from boot on, or the kernel
   shell's `loglevel` and sh's `dmesg -n` at runtime. Errors always
