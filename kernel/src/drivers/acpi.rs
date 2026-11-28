@@ -92,7 +92,7 @@ fn parse_fadt(f: &[u8]) {
     *pm() = PmTimer { port: port as u16, mask: if ext { 0xFFFF_FFFF } else { 0x00FF_FFFF } };
 }
 
-/// Finds the RSDP Limine handed over, walks the XSDT (or RSDT on ACPI
+/// Finds the RSDP the bootloader handed over, walks the XSDT (or RSDT on ACPI
 /// 1.0) and remembers what's needed from the tables -- so far just the
 /// FADT's PM timer. Must run after the PMM is up (tables are mapped
 /// through vmm::map_mmio()). True if the FADT was found.
@@ -101,11 +101,7 @@ pub fn init() -> bool {
         kprintln!("acpi: no RSDP from the bootloader");
         return false;
     };
-    // Limine hands over an HHDM pointer here; turn it back into a physical
-    // address so every table goes through the same mapping.
-    let hhdm = requests::hhdm_offset();
-    let addr = rsdp.address as u64;
-    let rsdp_phys = if addr >= hhdm { addr - hhdm } else { addr };
+    let rsdp_phys = rsdp.address as u64; // Physical, from base revision 3 on.
     let rsdp = unsafe { (vmm::map_mmio(rsdp_phys, size_of::<Rsdp>() as u64) as *const Rsdp).read_unaligned() };
     if &rsdp.signature != b"RSD PTR " {
         kprintln!("acpi: bad RSDP signature");

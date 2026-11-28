@@ -15,20 +15,21 @@ sudo apt-get install -y qemu-system-x86 qemu-utils ovmf xorriso mtools python3
 Everything else is Rust -- the kernel (`kernel/`) and every program (the
 `userland/rust/` workspace), see [rust.md](rust.md) -- so the build also
 needs a Rust toolchain from [rustup](https://rustup.rs) plus the
-bare-metal x86_64 target. The first build downloads userland's crates
+bare-metal x86_64 target, and the UEFI target for the bootloader
+([bootloader.md](bootloader.md)). The first build downloads userland's crates
 (ratatui; rustls, RustCrypto and Mozilla's root certificates for
 `fetch`'s HTTPS) from crates.io, and the kernel's one, smoltcp (its IP
 stack, see [net.md](net.md)):
 
 ```sh
-rustup target add x86_64-unknown-none
+rustup target add x86_64-unknown-none x86_64-unknown-uefi
 ```
 
 Building and running are two separate scripts (`make`/`make run` are thin
 wrappers around them, if you'd rather not call them directly):
 
 ```sh
-./scripts/build-iso.sh   # build userland, kernel/bin/kernel, and assemble Anshi.iso
+./scripts/build-iso.sh   # build userland, kernel, bootloader, and assemble Anshi.iso
 ./scripts/run-qemu.sh    # boot the already-built ISO (UEFI/OVMF, virtio-gpu-pci, serial on stdout)
 ```
 
@@ -67,7 +68,6 @@ shell with the repo bind-mounted at `/work`:
 ```sh
 make docker                       # or ./scripts/docker-shell.sh
 # then, inside:
-git submodule update --init --recursive   # first time only (Limine)
 ./scripts/build-iso.sh
 ./scripts/run-qemu.sh
 ```

@@ -8,10 +8,10 @@ override OUTPUT := kernel
 LD ?= ld
 
 # The kernel is one Rust crate (Cargo.toml, src/), built as a static
-# library for x86_64-unknown-none and linked here with linker.ld --
-# Limine's higher-half layout. -u kmain is what pulls the crate out of the
-# archive: a linker only takes an archive member that defines a symbol
-# something already needs.
+# library for x86_64-unknown-none and linked here with linker.ld -- the
+# boot protocol's higher-half layout. -u kmain is what pulls the crate out
+# of the archive: a linker only takes an archive member that defines a
+# symbol something already needs.
 override LDFLAGS := \
     -m elf_x86_64 \
     -nostdlib \

@@ -1,6 +1,6 @@
 //! Whatever the screen is, as something to draw into: virtio-gpu when PCI
 //! enumeration found one (QEMU), otherwise the firmware's GOP framebuffer
-//! that Limine hands over (a real PC, where the graphics card's UEFI
+//! that the bootloader hands over (a real PC, where the graphics card's UEFI
 //! driver set it up before boot). The GOP path draws into a RAM copy and
 //! copies the changed part to the screen on flush, since reading video
 //! memory back over PCIe -- which scrolling does -- is very slow. Nothing
@@ -35,7 +35,7 @@ struct Display {
     /// What callers draw into.
     screen: Framebuffer,
     /// GOP only: the real framebuffer, which `screen` is a RAM copy of.
-    /// Limine maps it into the HHDM as write-combining, so plain stores to
+    /// The bootloader maps it into the HHDM as write-combining, so plain stores to
     /// it are fast; reads are not, and nothing here does any.
     gop_base: *mut u8,
     gop_pitch_bytes: u64,

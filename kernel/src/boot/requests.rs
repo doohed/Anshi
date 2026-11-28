@@ -1,7 +1,7 @@
-//! Everything the kernel asks of the Limine bootloader, gathered in one
-//! place. See PROTOCOL.md (vendored in limine/, or upstream at
-//! limine-bootloader/limine-protocol) for what each request means; the
-//! structs are the protocol's own layouts.
+//! Everything the kernel asks of the bootloader (bootloader/), gathered in
+//! one place. The requests are the Limine boot protocol's -- see
+//! PROTOCOL.md upstream at limine-bootloader/limine-protocol for what each
+//! means; the structs are the protocol's own layouts.
 //!
 //! Every request (and the base revision marker) lives in the
 //! `.limine_requests` section, bracketed by the start/end markers, kept
@@ -175,7 +175,7 @@ pub fn phys_to_virt<T>(phys: u64) -> *mut T {
     (phys + hhdm_offset()) as *mut T
 }
 
-/// The space-separated words of the kernel command line (limine.conf's
+/// The space-separated words of the kernel command line (boot.conf's
 /// `cmdline:`); none if there isn't one.
 fn cmdline_words() -> impl Iterator<Item = &'static [u8]> {
     let line = response(&raw const CMDLINE_REQUEST)

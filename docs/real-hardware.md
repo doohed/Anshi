@@ -18,6 +18,7 @@ driver:
 
 | Need | Today | On the real PC |
 |---|---|---|
+| Bootloader | Anshi's own (`bootloader/`, [bootloader.md](bootloader.md)) | Every boot so far was through Limine, which it replaced -- **works in QEMU, untested on the PC** |
 | Screen | virtio-gpu, or the GOP framebuffer (`drivers/display.rs`) | **Done:** the RX 5600 XT's GOP framebuffer, handed over by Limine |
 | Keyboard | virtio-input, USB (`drivers/usb/`), or COM1 | **Done:** USB via xHCI (the board has no PS/2 port) |
 | Disk | virtio-blk; NVMe, SATA and USB storage read-only (`drivers/block.rs`) | Installed onto a whole dedicated drive -- drivers **work in QEMU, untested on the PC**; installer next |
@@ -27,7 +28,7 @@ driver:
 | Other interrupts | 8259 PIC through LAPIC LINT0 (unused: every driver polls) | IO-APIC or MSI-X once drivers use interrupts |
 | Debug log | COM1 (`-serial stdio`), skipped when no UART answers | Only if the board has a COM header; otherwise the screen |
 
-Things that already carry over: Limine boots over UEFI, the ISO is a
+Things that already carry over: the bootloader is UEFI, the ISO is a
 hybrid image with an EFI boot partition (so it can be written straight to
 a USB stick), the PMM sizes itself from the memory map (fine for 16-64
 GiB), `vmm::map_mmio()` handles BARs anywhere in the address space,
@@ -69,7 +70,7 @@ sudo cat /proc/asound/card*/codec#* > codecs.txt   # HDA codec widget graph
 
 Also check the board manual for a **PS/2 port** and a **COM (serial)
 header**. Both make the first boots far easier. Then in the firmware
-setup: **Secure Boot off** (Limine isn't signed), **CSM off** (UEFI only).
+setup: **Secure Boot off** (the bootloader isn't signed), **CSM off** (UEFI only).
 
 These files decide phase 3 (PS/2 or xHCI first), phase 4 (NVMe or AHCI)
 and phase 6 (which codec and pins).
@@ -219,8 +220,8 @@ unsupported and skipped.
 
 The goal changed: instead of a partition carved out of an existing
 drive, the live USB gets an **installer** that puts Anshi on a whole
-dedicated drive -- a fresh GPT with an EFI system partition (Limine and
-the kernel) and an Anshi data partition (blkfs) -- which then boots on
+dedicated drive -- a fresh GPT with an EFI system partition (the bootloader
+and the kernel) and an Anshi data partition (blkfs) -- which then boots on
 its own with persistent files. There's no spare drive yet, so the
 storage drivers came first, tested on the PC read-only.
 
@@ -228,7 +229,7 @@ storage drivers came first, tested on the PC read-only.
 
 - `drivers/block.rs`: every disk behind one interface, bounds-checked,
   in the disk's own sector size. **Writes are locked**: a block write
-  refuses unless the kernel command line (limine.conf `cmdline:`) has
+  refuses unless the kernel command line (`boot.conf` `cmdline:`) has
   `allow-disk-writes`, which only test ISOs carry -- `Anshi.iso` never
   does. virtio-blk (`Anshi-disk.img`) isn't part of this layer.
 - `drivers/nvme.rs` (nvme0, ...), `drivers/ahci.rs` (sata0, ...; CD/DVD
@@ -258,11 +259,13 @@ stick shows up as the hybrid ISO it is. On the PC, the boot log's
 
 1. GPT writing (protective MBR, both headers and arrays, CRCs).
 2. A FAT32 formatter: the EFI system partition with `EFI/BOOT/BOOTX64.EFI`
-   (Limine, embedded in the kernel like `testtone.wav`), `limine.conf`
-   and the kernel -- which Limine hands the kernel its own copy of, so
-   nothing has to be read back from the USB stick.
+   (the bootloader, embedded in the kernel like `testtone.wav`),
+   `boot.conf` and the kernel. For the kernel to copy itself, the
+   bootloader first has to answer the protocol's executable file request
+   with the kernel's file -- then nothing has to be read back from the
+   USB stick.
 3. blkfs on the data partition through the block layer, found at boot by
-   its partition GUID: the installed `limine.conf` passes `root=<GUID>`,
+   its partition GUID: the installed `boot.conf` passes `root=<GUID>`,
    the live USB passes nothing and stays in RAM.
 4. An `install` program: pick a disk (model, size, current partitions),
    type its name to confirm, progress -- the one place the write lock is

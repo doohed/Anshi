@@ -4,6 +4,9 @@ kernel/src/exec/*.elf.bin
 kernel/src/exec/*.wav.bin
 kernel/target/
 
+# Bootloader build output
+bootloader/target/
+
 # Userland build output
 userland/**/*.o
 userland/*.elf

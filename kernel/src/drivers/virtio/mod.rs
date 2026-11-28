@@ -174,7 +174,7 @@ impl VirtioDevice {
                 let offset = pci.read32(cap + 8) as u64;
                 let length = pci.read32(cap + 12) as u64;
                 // BARs (especially 64-bit ones) commonly live way outside
-                // what Limine's HHDM covers -- QEMU/OVMF placed this one at
+                // what the bootloader's HHDM covers -- QEMU/OVMF placed this one at
                 // physical ~0xc000000000 in testing -- so each capability's
                 // region is mapped explicitly.
                 let region = vmm::map_mmio(bar_base(pci, bar) + offset, length);

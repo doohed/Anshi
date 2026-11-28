@@ -19,7 +19,7 @@ kernel/
   Cargo.toml          the crate: a staticlib, panic = "abort"
   .cargo/config.toml  target x86_64-unknown-none, static relocations
   rustfmt.toml        its style -- scripts/format.sh applies it
-  linker.ld           Limine's higher-half layout
+  linker.ld           the boot protocol's higher-half layout
   GNUmakefile         cargo, then the final link
   src/
     main.rs           kmain(): the boot order, self-tests, then /bin/sh
@@ -27,7 +27,7 @@ kernel/
     mmio.rs           vread!/vwrite! and Regs: volatile device access
     arch/x86_64/      GDT, IDT, PIC, LAPIC, FPU, port I/O, entering ring 3;
                         stubs.rs holds all the kernel's assembly
-    boot/             the Limine requests
+    boot/             the boot protocol requests
     mm/               physical pages, the heap, page tables, DMA memory
     drivers/          serial, timer, PCI, display, keyboards, audio,
                         disks (NVMe, AHCI, USB), virtio/, usb/
@@ -42,7 +42,7 @@ kernel/
 **Building.** `kernel/GNUmakefile` runs `cargo build --release` and links
 the resulting `libkernel.a` with `ld -T linker.ld -u kmain`: the crate is
 a static library rather than a Rust binary so the same linker and script
-as always produce the ELF Limine loads (`-u kmain` pulls the crate out of
+as always produce the ELF the bootloader loads (`-u kmain` pulls the crate out of
 the archive). Cargo tracks its own dependencies, so it runs every time
 and finishes at once when nothing changed. `x86_64-unknown-none` already
 is what a kernel wants -- the "kernel" code model (linked in the top 2
@@ -50,7 +50,7 @@ GiB), no red zone, and soft-float, so the kernel never touches the
 x87/SSE registers that belong to userland -- and `.cargo/config.toml`
 adds static relocations, since the kernel is linked at one address.
 
-**Boot.** Limine finds the kernel's requests (`boot/requests.rs`) by
+**Boot.** The bootloader finds the kernel's requests (`boot/requests.rs`) by
 scanning the `.limine_requests` section, so they're `#[used]` statics
 placed there with `#[link_section]`, bracketed by the start and end
 markers. `kmain` is the ELF entry point, the one `#[unsafe(no_mangle)]`

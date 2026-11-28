@@ -5,26 +5,26 @@ How Anshi is put together, subsystem by subsystem.
 ## Boot and core
 
 
-- **Bootloader:** Limine (vendored as a git submodule pinned to the
-  `v11.x-binary` release branch), booting the kernel over UEFI only — no
-  legacy BIOS path.
+- **Bootloader:** Anshi's own (`bootloader/`), a UEFI application that
+  loads the kernel with the subset of the Limine boot protocol it uses —
+  UEFI only, no legacy BIOS path. See [bootloader.md](bootloader.md).
 - **Kernel:** a 64-bit ELF, linked to the top of the address space
-  (`0xffffffff80000000`) per the Limine boot protocol, loaded directly by
-  Limine (no separate `kernel_entry` stub needed — `kmain` is the ELF entry
-  point). It's one `#![no_std]` Rust crate, `kernel/`, built for
+  (`0xffffffff80000000`) per the boot protocol, loaded directly by the
+  bootloader (no separate `kernel_entry` stub needed — `kmain` is the ELF
+  entry point). It's one `#![no_std]` Rust crate, `kernel/`, built for
   `x86_64-unknown-none` -- the "kernel" code model, no red zone, and
   soft-float, since the x87/SSE registers belong to userland -- as a
   static library that `kernel/GNUmakefile` links with `linker.ld`. The
   little assembly it needs (interrupt entry stubs, the ring-3
   transition) is `global_asm!` in `arch/x86_64/stubs.rs`. See
   [rust.md](rust.md#the-kernel).
-- **Memory:** ordinary RAM access rides on Limine's higher-half direct map
-  (HHDM) — `virtual = physical + hhdm_offset`. PCI BAR MMIO does **not**
-  live in the HHDM (Limine only maps memory the memory map describes;
-  QEMU/OVMF routinely place 64-bit BARs far above actual RAM — virtio-gpu's
-  landed at physical `0xc000000000` in testing here, way past a 256 MiB
-  guest's real memory), so the page-table walker (`mm/vmm.rs`) maps
-  those: it walks/extends the page tables Limine already built,
+- **Memory:** ordinary RAM access rides on the bootloader's higher-half
+  direct map (HHDM) — `virtual = physical + hhdm_offset`. PCI BAR MMIO
+  does **not** live in the HHDM (the bootloader only maps RAM and the
+  framebuffer; QEMU/OVMF routinely place 64-bit BARs far above actual
+  RAM — virtio-gpu's landed at physical `0xc000000000` in testing here,
+  way past a 256 MiB guest's real memory), so the page-table walker (`mm/vmm.rs`) maps
+  those: it walks/extends the page tables the bootloader built,
   allocating any missing levels via the PMM, to map a given physical MMIO
   range into a dedicated slice of virtual address space. The same walker
   builds each process's address space (below). Physical pages come from
@@ -63,7 +63,7 @@ How Anshi is put together, subsystem by subsystem.
   Lines logged with `kerr!`/`kwarn!`/`kinfo!` carry a timestamp and a
   level, and a filter decides which print: all by default,
   `loglevel=warn` or `loglevel=error` on the kernel command line
-  (limine.conf `cmdline:`) to hide the rest from boot on, or the kernel
+  (`bootloader/boot.conf` `cmdline:`) to hide the rest from boot on, or the kernel
   shell's `loglevel` and sh's `dmesg -n` at runtime. Errors always
   print, and hidden lines are still kept for `dmesg`.
 - **Timer:** `drivers/timer.rs` ticks at 100 Hz from the Local APIC timer

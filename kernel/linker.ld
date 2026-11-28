@@ -21,8 +21,8 @@ SECTIONS
     /* mandated by the Limine boot protocol. */
     . = 0xffffffff80000000;
 
-    /* Contains the Limine requests, kept together and in their own PHDR so */
-    /* the bootloader can find and parse them before handing off control. */
+    /* Contains the boot protocol requests, kept together and in their own */
+    /* PHDR so the bootloader can find them before handing off control. */
     .limine_requests : {
         KEEP(*(.limine_requests_start))
         KEEP(*(.limine_requests))

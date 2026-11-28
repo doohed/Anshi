@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Applies (or checks) the code style -- rustfmt, with the settings in each
-# workspace's rustfmt.toml -- across the kernel and the userland. Generated
-# tables (console/font.rs) opt out with #[rustfmt::skip].
+# workspace's rustfmt.toml -- across the kernel, the userland and the
+# bootloader. Generated tables (console/font.rs) opt out with
+# #[rustfmt::skip].
 #
 # Usage:
 #   ./scripts/format.sh          # reformat in place
@@ -18,7 +19,7 @@ if ! cargo fmt --version >/dev/null 2>&1; then
     exit 1
 fi
 
-workspaces=(kernel userland/rust)
+workspaces=(kernel userland/rust bootloader)
 
 if [ "${1:-}" = "--check" ]; then
     status=0
@@ -37,5 +38,5 @@ else
     for ws in "${workspaces[@]}"; do
         (cd "$ws" && cargo fmt)
     done
-    echo "Formatted the kernel and the userland."
+    echo "Formatted the kernel, the userland and the bootloader."
 fi

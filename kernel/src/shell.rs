@@ -38,7 +38,7 @@ const BUILTINS: [(&str, &str, Builtin); 27] = [
     ("loglevel", "loglevel [error|warn|info] -- which log lines print (no level: show it)", cmd_loglevel),
     ("echo", "echo <text> -- print text back", |args| cprintln!("{args}")),
     ("clear", "clear the screen", |_| fbconsole::clear()),
-    ("uname", "print kernel/arch info", |_| cprintln!("Anshi x86_64 (UEFI/Limine)")),
+    ("uname", "print kernel/arch info", |_| cprintln!("Anshi x86_64 (UEFI)")),
     ("meminfo", "print physical memory allocator stats", cmd_meminfo),
     ("lspci", "list PCI devices found at boot", |_| pci::print_devices()),
     ("netinfo", "list network interfaces and their addresses", |_| net::print_info()),

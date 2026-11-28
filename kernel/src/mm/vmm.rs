@@ -1,7 +1,7 @@
 //! Virtual memory: a real 4-level page-table walker, used for two things
 //! -- mapping arbitrary physical MMIO ranges (PCI BARs) into the kernel's
 //! own address space, and building separate, per-user-task address
-//! spaces for ring-3 execution. Everything else still rides on Limine's
+//! spaces for ring-3 execution. Everything else still rides on the bootloader's
 //! HHDM. There's no unmapping and no demand paging here.
 
 use super::pmm::{self, PAGE_SIZE};
@@ -171,7 +171,7 @@ pub fn free_user_pages(aspace: &AddrSpace) {
 /// as present + writable + uncacheable, returning a pointer to the same
 /// byte. Exists because PCI BARs (especially 64-bit ones, which QEMU/OVMF
 /// often place far above actual RAM, e.g. 0xc000000000) commonly live
-/// outside the range Limine's HHDM covers (only memory in the memory map).
+/// outside the range the bootloader's HHDM covers (only memory in the memory map).
 pub fn map_mmio(phys: u64, size: u64) -> *mut u8 {
     let page_phys = phys & !(PAGE_SIZE - 1);
     let pages = (phys + size - page_phys).div_ceil(PAGE_SIZE);

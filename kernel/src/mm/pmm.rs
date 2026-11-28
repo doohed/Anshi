@@ -1,5 +1,5 @@
-//! Bitmap physical page allocator, built from Limine's memory map. Must
-//! be initialized after the HHDM and memmap Limine requests have valid
+//! Bitmap physical page allocator, built from the bootloader's memory map.
+//! Must be initialized after the HHDM and memmap requests have valid
 //! responses (see boot/requests.rs), since it needs both to place and
 //! address the bitmap itself.
 

@@ -13,9 +13,9 @@ FROM debian:trixie-20260803-slim
 
 # The package set is derived from what scripts/*.sh actually invoke:
 #
-#   build-iso.sh       -> make, cargo (the kernel is Rust), $LD (lld, see
-#                         ENV below) to link it, xorriso, and git for the
-#                         limine submodule
+#   build-iso.sh       -> make, cargo (the kernel and bootloader are Rust),
+#                         $LD (lld, see ENV below) to link the kernel,
+#                         mtools for the FAT boot image, and xorriso
 #   build-userland.sh  -> cargo again (userland is Rust too), $CC for the
 #                         one C file left -- play's MP3 decoder, minimp3 --
 #                         and $LD, plus python3 (gen-test-tone.py
@@ -30,11 +30,8 @@ FROM debian:trixie-20260803-slim
 # disk-put.py (docs/play.md) is also python3 but isn't part of the build
 # -- it writes straight onto Anshi-disk.img from the host, run by hand.
 #
-# mtools is the README's documented dependency for the ISO step; xorriso
-# builds the EFI boot partition itself here, but it's kept so the
-# documented install line and this image stay the same set. nasm is *not*
-# installed: nothing in the tree is .asm -- the kernel's assembly is
-# inline in its Rust (global_asm!).
+# nasm is *not* installed: nothing in the tree is .asm -- the kernel's and
+# the bootloader's assembly is inline in their Rust (global_asm!).
 #
 # ovmf is Architecture: all in Debian (the firmware blobs are just x86
 # binaries in a data package), so it installs on arm64 unchanged and lands
@@ -44,7 +41,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         clang \
         lld \
         make \
-        git \
         ca-certificates \
         xorriso \
         mtools \
@@ -55,16 +51,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Rust for the kernel and userland/rust/: a minimal stable toolchain plus
-# the bare-metal x86_64 target, and rustfmt for format.sh. On an arm64 host
-# this is still a native toolchain -- x86_64-unknown-none is a cross
-# target, like clang's --target.
+# Rust for the kernel, userland/rust/ and bootloader/: a minimal stable
+# toolchain plus the bare-metal x86_64 target, the UEFI target for the
+# bootloader, and rustfmt for format.sh. On an arm64 host this is still a
+# native toolchain -- both targets are cross targets, like clang's
+# --target.
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
         | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path \
-    && rustup target add x86_64-unknown-none \
+    && rustup target add x86_64-unknown-none x86_64-unknown-uefi \
     && rustup component add rustfmt \
     && chmod -R a+w "$CARGO_HOME"
 

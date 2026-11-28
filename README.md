@@ -1,11 +1,10 @@
 # Anshi
 
-A hobby x86_64 operating system, booted via UEFI through
-[Limine](https://github.com/limine-bootloader/limine), with a from-scratch
-kernel. QEMU's **virtio** devices are the main target; drivers for common
+A hobby x86_64 operating system with a from-scratch kernel and its own
+UEFI bootloader. QEMU's **virtio** devices are the main target; drivers for common
 PC hardware (xHCI, NVMe, AHCI, HD Audio, Intel and Realtek Ethernet) are
 working toward booting on a real machine ([docs/real-hardware.md](docs/real-hardware.md)).
-Kernel and userland are both written in Rust. This is a rewrite of an
+Bootloader, kernel and userland are all written in Rust. This is a rewrite of an
 earlier 2024 legacy-BIOS/32-bit prototype — that version is still in git
 history, but the tree now targets UEFI + long mode only.
 
@@ -15,6 +14,7 @@ history, but the tree now targets UEFI + long mode only.
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | how the system is put together: boot, memory, drivers, processes, syscalls, filesystem, console |
 | [docs/building.md](docs/building.md) | building and running -- natively, in the container, and under UTM |
+| [docs/bootloader.md](docs/bootloader.md) | the UEFI bootloader: what it does, the boot protocol, the boot image |
 | [docs/sh.md](docs/sh.md) | the shell the system boots into: prompt, suggestions, completion, the language, commands |
 | [docs/shell.md](docs/shell.md) | the kernel-resident fallback shell, the serial console, scripted testing |
 | [docs/syscalls.md](docs/syscalls.md) | the syscall table, the initial stack layout, terminal handling |
@@ -31,8 +31,7 @@ On x86_64 Linux:
 
 ```sh
 sudo apt-get install -y qemu-system-x86 qemu-utils ovmf xorriso mtools python3
-rustup target add x86_64-unknown-none   # Rust from https://rustup.rs
-git submodule update --init --recursive
+rustup target add x86_64-unknown-none x86_64-unknown-uefi   # Rust from https://rustup.rs
 ./scripts/build-iso.sh   # build userland, kernel, and assemble Anshi.iso
 ./scripts/run-qemu.sh    # boot it (UEFI/OVMF, virtio-gpu-pci, serial on stdout)
 ```
@@ -66,8 +65,7 @@ you launched from talks to the system** too. Try:
 Anshi/
 ├── docs/                  # everything in the table above
 ├── docker/Dockerfile      # arm64-native cross-build/run environment
-├── limine/                # git submodule: prebuilt Limine UEFI bootloader
-├── limine.conf            # Limine boot menu, points at the kernel
+├── bootloader/            # the UEFI bootloader (docs/bootloader.md)
 ├── GNUmakefile            # thin wrapper around scripts/*.sh
 ├── scripts/
 │   ├── build-iso.sh         # builds userland + kernel, assembles Anshi.iso
@@ -93,11 +91,11 @@ Anshi/
 └── kernel/                 # one Rust crate (docs/rust.md#the-kernel)
     ├── Cargo.toml           # a staticlib for x86_64-unknown-none
     ├── GNUmakefile          # cargo, then the link with linker.ld
-    ├── linker.ld            # higher-half link script (Limine protocol layout)
+    ├── linker.ld            # higher-half link script (boot protocol layout)
     └── src/
         ├── main.rs                    # kmain: init order, self-tests, boots /bin/sh
         ├── sync.rs mmio.rs            # Global<T>; volatile device access
-        ├── boot/requests.rs           # Limine boot requests
+        ├── boot/requests.rs           # boot protocol requests
         ├── arch/x86_64/
         │   ├── gdt.rs idt.rs            # GDT/TSS, IDT, exception + IRQ dispatch
         │   ├── stubs.rs                 # all the assembly: entry stubs, ring-3 transition
