@@ -186,7 +186,7 @@ global_asm!(
     // anshi_resume_process(saved_rsp, save_area)
     //
     // Counterpart to anshi_enter_usermode for a process that has already
-    // run (M13): resumes it exactly where it left off. `saved_rsp` is the
+    // run: resumes it exactly where it left off. `saved_rsp` is the
     // address of its own already-populated InterruptFrame, on its own
     // kernel stack exactly as the entry stubs left it (by fork() building
     // its child's first frame, a timer preemption, or sched_yield). Saves

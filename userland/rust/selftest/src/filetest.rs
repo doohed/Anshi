@@ -1,4 +1,4 @@
-//! M11 test payload: proves open()/read()/write()/lseek()/close() reach
+//! File test payload: proves open()/read()/write()/lseek()/close() reach
 //! the real VFS, not a copy -- reads a known fixture file (written by
 //! kmain's self-test wiring at boot, kernel/src/main.rs), prints it, then
 //! modifies it in place and appends to it so a follow-up `cat` from the

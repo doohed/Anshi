@@ -4,8 +4,8 @@ The plan for booting Anshi on a real PC instead of QEMU. The target
 machine is a Ryzen 5 5600G on a MAXSUN B550M board with an RX 5600 XT,
 but almost everything here applies to any modern x86_64 UEFI PC.
 
-The kernel was C when most of this was done, and has since moved to Rust
-(M29). The finished phases' step-by-step plans below keep the C names
+The kernel was C when most of this was done, and has since moved to Rust.
+The finished phases' step-by-step plans below keep the C names
 they were written with; the drivers they describe are the same ones,
 now `kernel/src/**/*.rs` (`drivers/display.c` is `drivers/display.rs`,
 `drivers/usb/xhci.c` is `drivers/usb/mod.rs`, and so on).
@@ -147,7 +147,7 @@ build the `struct framebuffer` from Limine's `framebuffer_request`
 `-vga std` instead. It grows a device per phase: `-device nvme`,
 `-device qemu-xhci -device usb-kbd`, `-device intel-hda -device
 hda-output`, `-smp 6 -m 4G`. Boot-verify each phase there with a
-screendump, the same way the roadmap milestones were verified.
+screendump, the same way the QEMU builds are verified.
 
 **1d. First real boot.** Write `Anshi.iso` to a USB stick (`dd`, or
 balenaEtcher), boot it from the firmware boot menu, and photograph the

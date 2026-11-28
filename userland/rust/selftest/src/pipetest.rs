@@ -1,4 +1,4 @@
-//! M19 test payload: proves pipe()/use_as_stdio() work before anything
+//! Pipe test payload: proves pipe()/use_as_stdio() work before anything
 //! (sh, tile) depends on them.
 //!
 //! Four checks: a basic write-then-read round trip through one pipe; the

@@ -1,4 +1,4 @@
-//! Flat GDT: ring 0 code/data, ring 3 code/data (M10, for userspace), and
+//! Flat GDT: ring 0 code/data, ring 3 code/data (for userspace), and
 //! a TSS -- needed in long mode, and what supplies the kernel stack the
 //! CPU switches to on an interrupt from ring 3. Selectors are fixed by the
 //! layout of `GdtTable` below. The ring-3 selectors have RPL=3 baked in,

@@ -1,8 +1,8 @@
 # sh and tile
 
 `tile` (`userland/rust/tile/`) is a fixed-grid multiplexer that runs
-several independent [sh](sh.md) shells side by side (M19-M21, rewritten
-in M25).
+several independent [sh](sh.md) shells side by side (first written in C,
+now Rust).
 
 ```
 > tile                   # two panes, side by side (default)
@@ -15,16 +15,16 @@ Unlike `scarf`'s reverted window splits (`docs/scarf.md`) -- one process
 rendering multiple *views of itself* -- this is genuinely independent
 *processes* tiled together, which needs a way to redirect a child's
 stdin/stdout away from the physical console. That didn't exist at all
-before M19: `sys_write_impl`/`sys_read_impl` hardcoded fd 0/1/2 straight
+before pipes: `sys_write_impl`/`sys_read_impl` hardcoded fd 0/1/2 straight
 to the keyboard/screen, bypassing the per-task file table entirely. See
-[syscalls.md](syscalls.md#pipes-m19) for the `pipe()`/`use_as_stdio()`
+[syscalls.md](syscalls.md#pipes) for the `pipe()`/`use_as_stdio()`
 primitives this needed, and why they're deliberately non-blocking —
 that constraint (ring-0 syscall handlers can't be preempted, so a
 busy-spin waiting on another process would deadlock) shaped the whole
 design.
 
 There was also no userland shell to `exec()` into a pane at all —
-the kernel shell is kernel-resident. The first `sh` (C, M20)
+the kernel shell is kernel-resident. The first `sh` (in C)
 ported a narrow subset of it; the current one ([sh.md](sh.md)) has every
 file command and is what the system boots into.
 
@@ -36,7 +36,7 @@ arrive through the pane (see "How a pane works" below).
 
 ## tile
 
-Rewritten in Rust with ratatui (`userland/rust/tile/`, M25). Each pane
+Rewritten in Rust with ratatui (`userland/rust/tile/`). Each pane
 has its own terminal emulator, so anything that runs on the console
 runs in a pane too, including `scarf` and `play`.
 
@@ -106,7 +106,7 @@ matches the reference decode with no dropouts.
 
 ### What was wrong before
 
-The C version (`userland/tile.c`, M21) kept only scrollback text per
+The C version (`userland/tile.c`) kept only scrollback text per
 pane and copied pane output to the console byte for byte. That caused
 three problems:
 
@@ -158,7 +158,7 @@ explicitly closes every *earlier* pane's `in_w`/`out_r` before
 
 ## Verification
 
-Boot-tested incrementally, same discipline as M17/M18: `pipetest.bin`
+Boot-tested incrementally, same discipline as the audio work: `pipetest.bin`
 (a `forktest`-shaped self-test) proved the basic round trip, the
 non-blocking contract, and the real "capture an exec()'d child's
 output" pattern *before* `sh`/`tile` were built on top of it; `sh` was

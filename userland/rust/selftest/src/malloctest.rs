@@ -1,4 +1,4 @@
-//! M11 test payload: proves the brk()-backed heap works -- several
+//! Heap test payload: proves the brk()-backed heap works -- several
 //! allocations of varying sizes, a pattern-fill/verify pass through each,
 //! a free-and-reuse check, then a clean exit.
 

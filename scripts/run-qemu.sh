@@ -28,7 +28,7 @@ if [ ! -f "$ISO" ]; then
     exit 1
 fi
 
-# Persistent storage backing (M9, virtio-blk) -- a blank disk formats
+# Persistent storage backing (virtio-blk) -- a blank disk formats
 # itself on first `sync`/auto-save from the shell. Kept out of git
 # (see .gitignore) since it's runtime state, not source.
 DISK="Anshi-disk.img"
@@ -84,7 +84,7 @@ else
     exit 1
 fi
 
-# Audio backend (M17, virtio-sound) -- auto-picks a real, audible
+# Audio backend (virtio-sound) -- auto-picks a real, audible
 # backend when one is actually reachable: CoreAudio on macOS,
 # PulseAudio/PipeWire via `pactl` then ALSA via `aplay` on Linux, so
 # `play` just comes out of your speakers by default. Falls back to

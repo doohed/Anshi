@@ -117,7 +117,7 @@ each pipe end keeps exactly one reference). That's a different thing
 from redirecting fd 0/1: a program in a pane can still have its stdin
 redirected to a file while `poll_key()` reads keys from the pane.
 
-## Pipes (M19)
+## Pipes
 
 `pipe()` creates a `Pipe` (`kernel/src/exec/pipe.rs`) — a small,
 fixed-size (4096 byte) in-kernel ring buffer, deliberately unrelated to
@@ -129,7 +129,7 @@ doesn't fit.
 `O_NONBLOCK` pipe: `read()` returns `>0` (bytes), `-11` (`EAGAIN`: empty
 but a writer's still connected) or `0` (EOF, every write-end reference
 gone); `write()` copies as much as fits, returns `-11` when the buffer is
-full and `-1` once no reader is left. (Before M33 empty was 0 and EOF
+full and `-1` once no reader is left. (Empty used to be 0 and EOF
 -1, which a program reading "a file or a pipe" couldn't tell apart from
 a file's end.) This isn't
 a simplification of convenience: `irq_handler()`'s preemption check

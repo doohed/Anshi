@@ -259,7 +259,7 @@ pub fn exec(p: &mut Process, image: &[u8], argv: &[&[u8]], envp: &[&[u8]]) -> bo
     // it -- real Unix exec() doesn't reset them either.
     task.termios = old.termios;
     task.winsize = old.winsize;
-    // M19: a pane's pipe-backed terminal must survive its own execve()
+    // A pane's pipe-backed terminal must survive its own execve()
     // into the real pane program.
     task.tty_in = old.tty_in;
     task.tty_out = old.tty_out;

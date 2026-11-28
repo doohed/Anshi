@@ -315,10 +315,10 @@ before and after them.
 | Capability | Why |
 |---|---|
 | `unlink` (87), `rename` (82), `copy` (905), `sync` (162) | the file commands; the same filesystem operations as the kernel shell's |
-| `pipe` (22), `dup` (32), `dup2` (33), fd 0-2 as ordinary fds (M33) | pipelines and redirections |
-| `execve` with `envp`, larger argument limits (M33) | `export`; long command lines |
-| pipe reads: -11 while empty, 0 at EOF; console Ctrl-D = EOF (M33) | telling "nothing yet" from "the end" for `cat`, `read`, `$(...)` |
-| `TCGETS` failing on a non-console fd (M33) | `isatty()`: interactive or not, `ls` columns or lines |
+| `pipe` (22), `dup` (32), `dup2` (33), fd 0-2 as ordinary fds | pipelines and redirections |
+| `execve` with `envp`, larger argument limits | `export`; long command lines |
+| pipe reads: -11 while empty, 0 at EOF; console Ctrl-D = EOF | telling "nothing yet" from "the end" for `cat`, `read`, `$(...)` |
+| `TCGETS` failing on a non-console fd | `isatty()`: interactive or not, `ls` columns or lines |
 | `clock_gettime` (228, monotonic only) | the prompt's command duration |
 | 16 colors, bold and dim in `fbconsole.rs` | the prompt, highlighting, grey suggestions |
 | UTF-8 and extra glyphs in `fbconsole.rs` | the prompt's arrows, rounds, frame and icons |

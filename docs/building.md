@@ -53,7 +53,7 @@ and `ANSHI_NET_PCAP=<file>` captures the traffic. See [net.md](net.md).
 It auto-detects the local OVMF firmware layout (combined `OVMF.fd` or split
 `OVMF_CODE`/`OVMF_VARS`). It also creates a blank 16 MiB `Anshi-disk.img`
 next to the ISO on first run (via `qemu-img`, gitignored) and attaches it
-as `virtio-blk-pci` for the M9 persistent filesystem — delete the file to
+as `virtio-blk-pci` for the persistent filesystem — delete the file to
 reset storage back to blank.
 
 ## Building on a host that isn't x86_64 Linux

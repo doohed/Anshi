@@ -1,8 +1,6 @@
 # Architecture
 
-How Anshi is put together, subsystem by subsystem. The
-[roadmap](roadmap.md) covers *why* each piece arrived when it did and
-what went wrong building it; this is the shape of the result.
+How Anshi is put together, subsystem by subsystem.
 
 ## Boot and core
 
@@ -96,7 +94,7 @@ what went wrong building it; this is the shape of the result.
   `pmm::alloc_pages()` run, mapped `PAGE_USER`, file bytes copied in and
   the remainder zeroed for bss. It also builds the System V process
   initialization stack -- see [syscalls.md](syscalls.md#the-initial-stack).
-- **Pipes (M19):** `exec/pipe.rs` is a small fixed-size ring buffer, not
+- **Pipes:** `exec/pipe.rs` is a small fixed-size ring buffer, not
   vnode-based -- a pipe has no tree identity and needs ref-counted
   open/closed state. Every operation is non-blocking by design: a
   busy-spin inside a syscall handler can't yield the CPU to the *other*

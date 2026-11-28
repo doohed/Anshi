@@ -271,7 +271,7 @@ pub fn load(image: &[u8], argv: &[&[u8]], envp: &[&[u8]], cwd: *mut Vnode) -> Op
         heap_start: heap_base,
         heap_end: heap_base, // Zero-size until the first brk().
         // Inherits the launching shell's directory (or the exec'ing task's)
-        // -- M12 started every task at the root instead, which made
+        // -- starting every task at the root instead, as it once did, which made
         // `scarf .` meaningless.
         cwd: if cwd.is_null() { vfs::root() } else { cwd },
         termios: Termios::default_console(),

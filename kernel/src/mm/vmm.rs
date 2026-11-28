@@ -1,6 +1,6 @@
 //! Virtual memory: a real 4-level page-table walker, used for two things
 //! -- mapping arbitrary physical MMIO ranges (PCI BARs) into the kernel's
-//! own address space, and (M10) building separate, per-user-task address
+//! own address space, and building separate, per-user-task address
 //! spaces for ring-3 execution. Everything else still rides on Limine's
 //! HHDM. There's no unmapping and no demand paging here.
 
@@ -124,7 +124,7 @@ fn user_leaves(pml4_phys: u64, mut f: impl FnMut(u64, u64) -> bool) -> bool {
     true
 }
 
-/// fork() support (M13): copies every present page in `src`'s user half
+/// fork() support: copies every present page in `src`'s user half
 /// into `dst` -- a full physical copy of each page with the same flags,
 /// not copy-on-write. `dst` should already exist (new_address_space())
 /// with its higher half populated. False on a mid-clone allocation

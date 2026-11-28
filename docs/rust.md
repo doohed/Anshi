@@ -1,11 +1,10 @@
 # Rust
 
 Anshi is written in Rust, kernel and userland alike. The kernel moved
-over from C one subsystem at a time (M29, see the
-[roadmap](roadmap.md)); in userland the interactive programs --
-[sh](sh.md), [play](play.md), [scarf](scarf.md) and [tile](tile.md) --
-each started as C and were rewritten (M23-M26), then the runtime under
-them and the self-test programs followed (M28). The one piece of C left
+over from C one subsystem at a time; in userland the interactive
+programs -- [sh](sh.md), [play](play.md), [scarf](scarf.md) and
+[tile](tile.md) -- each started as C and were rewritten, then the
+runtime under them and the self-test programs followed. The one piece of C left
 is minimp3, the MP3 decoder `play` vendors.
 
 There's no Rust standard library for Anshi, so everything is `#![no_std]`

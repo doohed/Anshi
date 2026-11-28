@@ -1,4 +1,4 @@
-//! M10 isolation test payload: deliberately faults (a write to address
+//! Isolation test payload: deliberately faults (a write to address
 //! 0) to prove a user-mode crash ends just this task, not the kernel --
 //! see the kernel's non-fatal user-mode-fault path (arch/x86_64/idt.rs).
 

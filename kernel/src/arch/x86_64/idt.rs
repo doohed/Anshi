@@ -202,7 +202,7 @@ pub extern "C" fn isr_handler(frame: *mut InterruptFrame) {
 
 /// Every hardware IRQ lands here: the registered handler, then the EOI.
 ///
-/// M13 Phase B preemption: if this was the tick interrupting ring-3 code,
+/// Preemption: if this was the tick interrupting ring-3 code,
 /// the CPU goes to another runnable process instead of back to this one.
 /// That happens *after* the handler and EOI -- the tick still counts every
 /// time, and skipping the EOI would leave IRQ0 "in service", blocking

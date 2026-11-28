@@ -2,7 +2,7 @@
 
 An interactive WAV/MP3 player with a [ratatui](https://ratatui.rs) UI,
 written in Rust (`userland/rust/play/`). It plays a playlist of files over the
-`virtio-sound` driver (`kernel/src/drivers/virtio/snd.rs`, M17) -- or
+`virtio-sound` driver (`kernel/src/drivers/virtio/snd.rs`) -- or
 Intel HD Audio on a real PC (`kernel/src/drivers/hda.rs`).
 
 ```
@@ -203,7 +203,7 @@ multi-hour one.
 
 | Capability | Why |
 |---|---|
-| the virtio-sound driver (`drivers/virtio/snd.rs`) | no audio driver of any kind existed before M17 |
+| the virtio-sound driver (`drivers/virtio/snd.rs`) | no audio driver of any kind existed before it |
 | `audio_open`/`audio_write`/`audio_close` syscalls | Linux does audio via `/dev/snd/*` + `ioctl`; Anshi has no devfs, so there was no existing syscall shape to reuse |
 | `poll_key` syscall | a playback loop has to check for a control key *without* blocking — `read()`'s raw-mode "wait for one byte" behavior would stall audio output; this is the kernel shell's own non-blocking keyboard poll (`input::poll_char()`), exposed as a syscall |
 | `testtone.wav` boot fixture (`scripts/gen-test-tone.py`) | there is no host-side way to get an arbitrary file onto the VFS (same reason `filetest.txt` is a boot-time fixture), so `play testtone.wav` needs something built in to play |

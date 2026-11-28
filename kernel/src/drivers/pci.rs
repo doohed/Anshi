@@ -1,8 +1,7 @@
 //! PCI enumeration over the legacy 0xCF8/0xCFC configuration ports: a
 //! brute-force scan of all 256 buses x 32 slots x (1 or 8) functions.
 //! Fine for QEMU's flat topology; a real machine would want to walk the
-//! ACPI MCFG table for ECAM instead (out of scope for now -- see the
-//! roadmap).
+//! ACPI MCFG table for ECAM instead (not done yet).
 
 use crate::arch::x86_64::io::{inl, outb, outl, outw};
 use crate::sync::Global;

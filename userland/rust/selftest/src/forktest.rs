@@ -1,4 +1,4 @@
-//! M13 Phase A test payload: proves fork()/execve()/waitpid()/getpid()
+//! fork/exec test payload: proves fork()/execve()/waitpid()/getpid()
 //! all work together -- forks, the child exec()s into a small dedicated
 //! program (forkchild) with a known exit status, and the parent waits for
 //! it and confirms the exact status came back through the real process

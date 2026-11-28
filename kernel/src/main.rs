@@ -80,7 +80,7 @@ fn pmm_self_test() {
     kprintln!("PMM self-test OK: allocated/freed 16 distinct pages");
 }
 
-/// M10 prep: a fresh address space with a scratch page mapped
+/// Before any ring-3 code runs: a fresh address space with a scratch page mapped
 /// user-accessible, switched into, written and read back -- proves the
 /// per-address-space page tables work before anything runs in ring 3.
 fn vmm_self_test() {
@@ -113,7 +113,6 @@ pub extern "C" fn kmain() -> ! {
         halt_forever();
     }
     log_boot_info();
-    kprintln!("M0 complete.");
 
     gdt::init();
     kprintln!("GDT/TSS loaded.");
@@ -137,10 +136,8 @@ pub extern "C" fn kmain() -> ! {
     timer::check(); // Never trust that ticks arrive -- a real PC may not route them.
     timer::log_status();
     kprintln!("Interrupts enabled.");
-    kprintln!("M2 complete.");
 
     pci::enumerate();
-    kprintln!("M3 complete.");
     drivers::rtc::init();
     virtio::rng::init();
     random::init();
@@ -159,10 +156,10 @@ pub extern "C" fn kmain() -> ! {
         fbconsole::write(b"Anshi -- x86_64 / UEFI / Limine / ");
         fbconsole::write(name.as_bytes());
         fbconsole::write(b"\n\n");
-        kprintln!("M5 complete: framebuffer console live via {name}.");
+        kprintln!("Framebuffer console live via {name}.");
         timer::log_status(); // Again, now that it reaches the screen too.
     } else {
-        kprintln!("Skipping M5 (no display: no virtio-gpu, no firmware framebuffer).");
+        kprintln!("No display (no virtio-gpu, no firmware framebuffer) -- serial only.");
     }
 
     // The keyboard is optional: COM1 always works as one, and a real PC
@@ -170,7 +167,7 @@ pub extern "C" fn kmain() -> ! {
     // show that everything else did.
     let virtio_kbd = virtio::input::init();
     if virtio_kbd {
-        kprintln!("M6 complete: virtio-input keyboard ready.");
+        kprintln!("virtio-input keyboard ready.");
     }
     let controllers = usb::init();
     if usb::kbd::count() > 0 {
@@ -182,13 +179,13 @@ pub extern "C" fn kmain() -> ! {
     }
 
     vfs::init();
-    kprintln!("M7 complete: in-memory filesystem ready.");
+    kprintln!("In-memory filesystem ready.");
     if blk::init() {
         blkfs::load(); // A blank disk is fine: nothing to load yet.
-        kprintln!("M9 complete: persistent storage ready.");
+        kprintln!("Persistent storage ready.");
     } else {
         kprintln!(
-            "Skipping M9 (no virtio-blk device) -- filesystem stays in-memory only. Boot QEMU with -device virtio-blk-pci for persistence."
+            "No virtio-blk device -- filesystem stays in-memory only. Boot QEMU with -device virtio-blk-pci for persistence."
         );
     }
 
@@ -199,7 +196,7 @@ pub extern "C" fn kmain() -> ! {
     (0..block::count()).filter_map(block::get).for_each(partition::report);
 
     match audio::init().then(audio::name).flatten() {
-        Some(name) => kprintln!("M17 complete: {name} ready."),
+        Some(name) => kprintln!("Audio ready: {name}."),
         None => kprintln!("No sound device -- audio playback unavailable."),
     }
 

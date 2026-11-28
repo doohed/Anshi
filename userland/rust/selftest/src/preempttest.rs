@@ -1,4 +1,4 @@
-//! M13 Phase B test payload: proves *preemptive* scheduling actually
+//! Preemption test payload: proves *preemptive* scheduling actually
 //! works, not just fork()/exec()/wait(). Forks two children that each
 //! spin in a tight busy loop -- no syscalls, no voluntary yield point at
 //! all -- printing their own tag ('A'/'B') at intervals. With no
